@@ -5,7 +5,7 @@
 - Run `mise run check` (the same gate as `.github/workflows/ci.yml`). If `frontend/node_modules` is missing, run `mise run frontend-install` first.
 - Apply safe autofixes with `mise run fix` (gofmt, oxfmt).
 - Do not disable lint rules or weaken checks to make a change pass. Any exception must be narrow, documented with a reason, and approved by a human.
-- There is no unit test suite yet. The CI smoke test (`.github/workflows/smoke.yml`) starts the backend and expects `GET /health` to return `{"status":"ok"}`.
+- Smoke test: `internal/smoke/smoke_test.go` builds and starts the backend and expects `GET /health` to return `{"status":"ok"}`. It runs as part of `mise run check`.
 
 ## Generated code and protected files
 

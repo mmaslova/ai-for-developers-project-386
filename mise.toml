@@ -60,6 +60,10 @@ run = "npm --prefix frontend run typecheck"
 description = "Build frontend"
 run = "npm --prefix frontend run build"
 
+[tasks.check-smoke]
+description = "Run smoke test (start server, check /health)"
+run = "go test ./internal/smoke -run TestHealthSmoke -count=1"
+
 [tasks.check-openapi]
 description = "Lint OpenAPI spec"
 run = "vacuum lint -d -e api/openapi.yaml"
@@ -74,12 +78,12 @@ run = "osv-scanner scan --lockfile=frontend/package-lock.json --config=osv-scann
 
 [tasks.check-actions]
 description = "Lint GitHub Actions workflows (hexlet-check.yml excluded: repo policy forbids editing it)"
-run = "actionlint -ignore '.github/workflows/hexlet-check.yml' .github/workflows/smoke.yml .github/workflows/ci.yml"
+run = "actionlint -ignore '.github/workflows/hexlet-check.yml' .github/workflows/ci.yml"
 
 [tasks.check-jsonschema]
 description = "Validate config files against schemas"
 run = [
-  "uvx check-jsonschema@0.40.0 --builtin-schema vendor.github-workflows .github/workflows/smoke.yml .github/workflows/ci.yml",
+  "uvx check-jsonschema@0.40.0 --builtin-schema vendor.github-workflows .github/workflows/ci.yml",
   "uvx check-jsonschema@0.40.0 --builtin-schema vendor.renovate renovate.json"
 ]
 
@@ -105,6 +109,7 @@ depends = [
   "check-frontend-format",
   "check-frontend-types",
   "check-frontend-build",
+  "check-smoke",
   "check-openapi",
   "check-secrets",
   "check-osv",

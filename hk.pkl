@@ -32,7 +32,7 @@ local typos_check = new Step {
 local actions_lint = new Step {
   glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
   // hexlet-check.yml is service-owned and must not be edited in this repo.
-  check = "jactionlint -ignore '.github/workflows/hexlet-check.yaml' -ignore '.github/workflows/hexlet-check.yml' .github/workflows/smoke.yml .github/workflows/ci.yml"
+  check = "actionlint -ignore '.github/workflows/hexlet-check.yml' .github/workflows/ci.yml"
 }
 
 hooks {
