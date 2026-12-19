@@ -1,75 +1,92 @@
-﻿import { useEffect, useState } from "react"
-import { CalendarPlus2, RefreshCw } from "lucide-react"
+import { useEffect, useState } from "react";
+import { CalendarPlus2, RefreshCw } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/api"
-import type { Booking, MeetingType } from "@/types"
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api";
+import type { Booking, MeetingType } from "@/types";
 
 const emptyForm = {
   name: "",
   description: "",
   durationMinutes: "30",
-}
+};
 
 function formatDateTime(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("ru-RU", {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(date)
+  }).format(date);
 }
 
 export function OwnerPage() {
-  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
-  const [bookings, setBookings] = useState<Booking[]>([])
-  const [form, setForm] = useState(emptyForm)
-  const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function loadData() {
-    setLoading(true)
-    setError(null)
+    setLoading(true);
+    setError(null);
     try {
-      const [types, upcoming] = await Promise.all([api.listMeetingTypes(), api.listBookings()])
-      setMeetingTypes(types)
-      setBookings(upcoming)
+      const [types, upcoming] = await Promise.all([api.listMeetingTypes(), api.listBookings()]);
+      setMeetingTypes(types);
+      setBookings(upcoming);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось загрузить данные")
+      setError(err instanceof Error ? err.message : "Не удалось загрузить данные");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadData()
-  }, [])
+    let cancelled = false;
+    async function load() {
+      try {
+        const [types, upcoming] = await Promise.all([api.listMeetingTypes(), api.listBookings()]);
+        if (cancelled) return;
+        setMeetingTypes(types);
+        setBookings(upcoming);
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Не удалось загрузить данные");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleCreateMeetingType(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setSubmitting(true)
-    setError(null)
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
     try {
       await api.createMeetingType({
         name: form.name.trim(),
         description: form.description.trim(),
         durationMinutes: Number(form.durationMinutes),
-      })
-      setForm(emptyForm)
-      await loadData()
+      });
+      setForm(emptyForm);
+      await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось создать тип встречи")
+      setError(err instanceof Error ? err.message : "Не удалось создать тип встречи");
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
   }
 
-  const meetingTypeById = new Map(meetingTypes.map((mt) => [mt.id, mt]))
+  const meetingTypeById = new Map(meetingTypes.map((mt) => [mt.id, mt]));
 
   return (
     <div className="space-y-6">
@@ -127,7 +144,9 @@ export function OwnerPage() {
                   type="number"
                   min={1}
                   value={form.durationMinutes}
-                  onChange={(e) => setForm((prev) => ({ ...prev, durationMinutes: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, durationMinutes: e.target.value }))
+                  }
                   required
                 />
               </div>
@@ -156,7 +175,9 @@ export function OwnerPage() {
                     <div key={mt.id} className="rounded-lg border p-4">
                       <div className="flex items-center justify-between gap-3">
                         <div className="font-medium">{mt.name}</div>
-                        <div className="text-sm text-muted-foreground">{mt.durationMinutes} мин</div>
+                        <div className="text-sm text-muted-foreground">
+                          {mt.durationMinutes} мин
+                        </div>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">{mt.description}</p>
                     </div>
@@ -179,7 +200,7 @@ export function OwnerPage() {
               ) : (
                 <div className="space-y-3">
                   {bookings.map((booking) => {
-                    const meetingType = meetingTypeById.get(booking.meetingTypeId)
+                    const meetingType = meetingTypeById.get(booking.meetingTypeId);
                     return (
                       <div key={booking.id} className="rounded-lg border p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -190,9 +211,11 @@ export function OwnerPage() {
                             {formatDateTime(booking.startAt)} — {formatDateTime(booking.endAt)}
                           </div>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">Гость: {booking.guestName}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Гость: {booking.guestName}
+                        </p>
                       </div>
-                    )
+                    );
                   })}
                 </div>
               )}
@@ -201,5 +224,5 @@ export function OwnerPage() {
         </div>
       </div>
     </div>
-  )
+  );
 }

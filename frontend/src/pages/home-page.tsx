@@ -1,8 +1,8 @@
-﻿import { ArrowRight, CalendarClock, Clock3, ShieldCheck } from "lucide-react"
-import { Link } from "react-router-dom"
+import { ArrowRight, CalendarClock, Clock3, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const features = [
   {
@@ -20,7 +20,7 @@ const features = [
     description: "Одно и то же время нельзя занять дважды, даже разными типами встреч.",
     icon: ShieldCheck,
   },
-]
+];
 
 export function HomePage() {
   return (
@@ -73,5 +73,5 @@ export function HomePage() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

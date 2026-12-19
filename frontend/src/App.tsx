@@ -1,9 +1,9 @@
-﻿import { Navigate, Route, Routes } from "react-router-dom"
+import { Navigate, Route, Routes } from "react-router-dom";
 
-import { AppLayout } from "@/components/layout/app-layout"
-import { BookPage } from "@/pages/book-page"
-import { HomePage } from "@/pages/home-page"
-import { OwnerPage } from "@/pages/owner-page"
+import { AppLayout } from "@/components/layout/app-layout";
+import { BookPage } from "@/pages/book-page";
+import { HomePage } from "@/pages/home-page";
+import { OwnerPage } from "@/pages/owner-page";
 
 function NotFoundPage() {
   return (
@@ -11,7 +11,7 @@ function NotFoundPage() {
       <h1 className="text-2xl font-semibold">Страница не найдена</h1>
       <p className="text-muted-foreground">Проверьте адрес или вернитесь на главную.</p>
     </div>
-  )
+  );
 }
 
 export default function App() {
@@ -25,5 +25,5 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
-  )
+  );
 }

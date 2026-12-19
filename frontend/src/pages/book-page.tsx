@@ -1,71 +1,71 @@
-﻿import { useEffect, useState } from "react"
-import { CheckCircle2 } from "lucide-react"
+import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { api } from "@/lib/api"
-import type { Booking, MeetingType } from "@/types"
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { api } from "@/lib/api";
+import type { Booking, MeetingType } from "@/types";
 
 const emptyForm = {
   meetingTypeId: "",
   guestName: "",
   startAt: "",
-}
+};
 
 function toIsoString(localDateTime: string) {
-  return new Date(localDateTime).toISOString()
+  return new Date(localDateTime).toISOString();
 }
 
 export function BookPage() {
-  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
-  const [form, setForm] = useState(emptyForm)
-  const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [createdBooking, setCreatedBooking] = useState<Booking | null>(null)
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<Booking | null>(null);
 
   useEffect(() => {
     async function load() {
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
       try {
-        const types = await api.listMeetingTypes()
-        setMeetingTypes(types)
+        const types = await api.listMeetingTypes();
+        setMeetingTypes(types);
         if (types.length > 0) {
-          setForm((prev) => ({ ...prev, meetingTypeId: prev.meetingTypeId || types[0].id }))
+          setForm((prev) => ({ ...prev, meetingTypeId: prev.meetingTypeId || types[0].id }));
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Не удалось загрузить типы встреч")
+        setError(err instanceof Error ? err.message : "Не удалось загрузить типы встреч");
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
     }
-    void load()
-  }, [])
+    void load();
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setSubmitting(true)
-    setError(null)
-    setCreatedBooking(null)
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    setCreatedBooking(null);
     try {
       const booking = await api.createBooking({
         meetingTypeId: form.meetingTypeId,
         guestName: form.guestName.trim(),
         startAt: toIsoString(form.startAt),
-      })
-      setCreatedBooking(booking)
-      setForm((prev) => ({ ...prev, guestName: "", startAt: "" }))
+      });
+      setCreatedBooking(booking);
+      setForm((prev) => ({ ...prev, guestName: "", startAt: "" }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось создать запись")
+      setError(err instanceof Error ? err.message : "Не удалось создать запись");
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
   }
 
-  const selectedType = meetingTypes.find((mt) => mt.id === form.meetingTypeId)
+  const selectedType = meetingTypes.find((mt) => mt.id === form.meetingTypeId);
 
   return (
     <div className="space-y-6">
@@ -118,7 +118,9 @@ export function BookPage() {
                     id="meetingType"
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     value={form.meetingTypeId}
-                    onChange={(e) => setForm((prev) => ({ ...prev, meetingTypeId: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, meetingTypeId: e.target.value }))
+                    }
                     required
                   >
                     {meetingTypes.map((mt) => (
@@ -150,8 +152,8 @@ export function BookPage() {
                     required
                   />
                   <p className="text-xs text-muted-foreground">
-                    Окно записи: ближайшие 14 дней, 09:00–18:00 (Москва). Слот длится столько, сколько
-                    выбранный тип встречи.
+                    Окно записи: ближайшие 14 дней, 09:00–18:00 (Москва). Слот длится столько,
+                    сколько выбранный тип встречи.
                   </p>
                 </div>
 
@@ -186,5 +188,5 @@ export function BookPage() {
         </Card>
       </div>
     </div>
-  )
+  );
 }

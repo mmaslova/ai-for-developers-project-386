@@ -1,0 +1,15 @@
+# rumdl configuration
+# https://github.com/rvben/rumdl
+
+[global]
+exclude = [".git", "node_modules", "frontend/node_modules", "frontend/dist", ".github/workflows/README.md"]
+
+[MD013]
+# README contains long URLs and command examples.
+line_length = 160
+code_blocks = false
+tables = false
+
+[MD033]
+# README intentionally uses <details> for Hexlet section.
+allowed_elements = ["details", "summary"]

@@ -1,0 +1,10 @@
+[default]
+extend-ignore-identifiers-re = [
+  "mmaslova",
+]
+
+[files]
+extend-exclude = [
+  "frontend/package-lock.json",
+  "internal/api/gen.go",
+]

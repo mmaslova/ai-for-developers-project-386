@@ -1,13 +1,13 @@
-﻿import { CalendarDays } from "lucide-react"
-import { Link, NavLink, Outlet } from "react-router-dom"
+import { CalendarDays } from "lucide-react";
+import { Link, NavLink, Outlet } from "react-router-dom";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const navItems = [
   { to: "/", label: "Главная" },
   { to: "/owner", label: "Владелец" },
   { to: "/book", label: "Записаться" },
-]
+];
 
 export function AppLayout() {
   return (
@@ -48,5 +48,5 @@ export function AppLayout() {
         </div>
       </footer>
     </div>
-  )
+  );
 }

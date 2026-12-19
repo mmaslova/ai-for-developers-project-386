@@ -1,12 +1,12 @@
-﻿import type {
+import type {
   Booking,
   CreateBookingRequest,
   CreateMeetingTypeRequest,
   Health,
   MeetingType,
-} from "@/types"
+} from "@/types";
 
-const API_BASE = "/api"
+const API_BASE = "/api";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -15,14 +15,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
     ...init,
-  })
+  });
 
   if (!response.ok) {
-    const message = await response.text()
-    throw new Error(message || `Request failed: ${response.status}`)
+    const message = await response.text();
+    throw new Error(message || `Request failed: ${response.status}`);
   }
 
-  return (await response.json()) as T
+  return (await response.json()) as T;
 }
 
 export const api = {
@@ -43,4 +43,4 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-}
+};

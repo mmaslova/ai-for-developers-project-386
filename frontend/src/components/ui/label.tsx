@@ -1,6 +1,6 @@
-﻿import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const Label = React.forwardRef<HTMLLabelElement, React.ComponentProps<"label">>(
   ({ className, ...props }, ref) => (
@@ -13,7 +13,7 @@ const Label = React.forwardRef<HTMLLabelElement, React.ComponentProps<"label">>(
       {...props}
     />
   ),
-)
-Label.displayName = "Label"
+);
+Label.displayName = "Label";
 
-export { Label }
+export { Label };
