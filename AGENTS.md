@@ -1,19 +1,45 @@
 # Agent instructions
 
-## Quality gates
+## Verify before finishing
 
-- Run `mise run check` before considering a change complete. The same command is the CI gate.
-- Do not disable lint rules or weaken checks to make a change pass. If an exception is truly needed, make it narrow, document the reason, and get a human decision.
-- Do not hand-edit generated files. `internal/api/gen.go` is generated from `api/openapi.yaml` via `go generate ./internal/api/...`.
+- Run `mise run check` (the same gate as `.github/workflows/ci.yml`). If `frontend/node_modules` is missing, run `mise run frontend-install` first.
+- Apply safe autofixes with `mise run fix` (gofmt, oxfmt).
+- Do not disable lint rules or weaken checks to make a change pass. Any exception must be narrow, documented with a reason, and approved by a human.
+- There is no unit test suite yet. The CI smoke test (`.github/workflows/smoke.yml`) starts the backend and expects `GET /health` to return `{"status":"ok"}`.
 
-## Project layout
+## Generated code and protected files
 
-- Go backend: `cmd/server`, `internal/api`, OpenAPI spec in `api/openapi.yaml`.
-- Frontend: `frontend/` (Vite + React + TypeScript). Install deps with `npm --prefix frontend ci`.
-- Data is in-memory; restart resets bookings (project constraint).
+- `internal/api/gen.go` is generated from `api/openapi.yaml` via `go generate ./internal/api/...` using `internal/api/cfg.yaml`
+  (`oapi-codegen` std-http-server + models). Never edit `gen.go` by hand.
+- `.github/workflows/hexlet-check.yml` is service-owned: do not edit, delete, or rename it (and do not rename the repository).
 
-## Useful commands
+## Architecture
 
-- `mise run fix` - safe autofixes (gofmt, oxfmt).
-- `mise run check` - all quality gates (Go fmt/vet/golangci-lint/govulncheck, frontend lint/format/typecheck/build,
-  OpenAPI lint, secrets, osv-scanner, actionlint, JSON schema checks, typos, rumdl, agnix).
+- Backend: Go `net/http` service in `cmd/server` and `internal/api`. `cmd/server/main.go` wires `api.NewServer()` into
+  `api.HandlerFromMux`; `internal/api/server.go` implements the generated `api.ServerInterface` and keeps meeting
+  types/bookings in memory behind a mutex (restart resets data).
+- Frontend: `frontend/` uses Vite + React 19 + TypeScript (`strict`) + React Router + Tailwind CSS 4 + shadcn-style UI.
+  The `@` alias points to `frontend/src`.
+- `frontend/src/lib/api.ts` calls `/api/...`; the Vite dev server proxies `/api` to `http://localhost:8080` and strips
+  the prefix (`frontend/vite.config.ts`).
+- UI routes: `/`, `/owner`, `/book`.
+
+## Run locally
+
+- Backend: `go run ./cmd/server` (listens on `:8080`, override with `PORT`); check `curl http://localhost:8080/health`.
+- Frontend: `npm --prefix frontend ci`, then `npm --prefix frontend run dev`.
+- Codegen: `go generate ./internal/api/...` (uses pinned `oapi-codegen` v2.4.1).
+
+## Domain constraints
+
+- Single predefined owner; no auth, personal accounts, or external calendar integrations.
+- Booking window: 14 calendar days; working hours 09:00-18:00 Moscow; slot length matches the chosen meeting type.
+- Time intervals must never overlap, including different meeting types and concurrent requests; adjacent meetings are allowed.
+- Data is in memory: restarting the process discards meeting types and bookings.
+
+## Commits
+
+- Use Conventional Commits: `<type>(<scope>): <summary>` (scope optional), e.g. `feat: add booking API`,
+  `fix: handle slot overlap`, `ci: run quality gates`.
+- Common types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- The summary is short, imperative, lowercase, and without a trailing period.
