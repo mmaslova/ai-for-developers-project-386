@@ -60,6 +60,10 @@ run = "npm --prefix frontend run typecheck"
 description = "Build frontend"
 run = "npm --prefix frontend run build"
 
+[tasks.check-frontend-test]
+description = "Run frontend tests"
+run = "npm --prefix frontend test"
+
 [tasks.check-smoke]
 description = "Run smoke test (start server, check /health)"
 run = "go test ./internal/smoke -run TestHealthSmoke -count=1"
@@ -109,6 +113,7 @@ depends = [
   "check-frontend-format",
   "check-frontend-types",
   "check-frontend-build",
+  "check-frontend-test",
   "check-smoke",
   "check-openapi",
   "check-secrets",
