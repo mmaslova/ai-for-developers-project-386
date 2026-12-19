@@ -22,7 +22,7 @@
   The `@` alias points to `frontend/src`.
 - `frontend/src/lib/api.ts` calls `/api/...`; the Vite dev server proxies `/api` to `http://localhost:8080` and strips
   the prefix (`frontend/vite.config.ts`).
-- UI routes: `/`, `/owner`, `/book`.
+- UI routes: `/`, `/owner`, `/book`, `/bookings` (placeholder page for upcoming bookings).
 
 ## Run locally
 
