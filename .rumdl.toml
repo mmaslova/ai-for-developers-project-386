@@ -2,7 +2,8 @@
 # https://github.com/rvben/rumdl
 
 [global]
-exclude = [".git", "node_modules", "frontend/node_modules", "frontend/dist", ".github/workflows/README.md"]
+# .agents contains third-party skills fetched from upstream repositories.
+exclude = [".git", "node_modules", "frontend/node_modules", "frontend/dist", ".github/workflows/README.md", ".agents"]
 
 [MD013]
 # README contains long URLs and command examples.
