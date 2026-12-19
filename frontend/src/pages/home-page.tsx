@@ -15,7 +15,7 @@ export function HomePage() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-white" />
       <section className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:py-24">
         <div className="max-w-2xl">
-          <span className="inline-flex rounded-full bg-white/70 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-slate-700 shadow-sm ring-1 ring-white/80 backdrop-blur">
+          <span className="inline-flex rounded-full bg-white/80 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-orange-600 shadow-sm ring-1 ring-orange-200 backdrop-blur">
             БЫСТРАЯ ЗАПИСЬ НА ЗВОНОК
           </span>
           <h1 className="mt-6 text-5xl font-bold tracking-tight text-slate-950 sm:text-6xl">
