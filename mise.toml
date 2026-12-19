@@ -30,7 +30,7 @@ depends = ["fmt-go", "fmt-frontend"]
 
 [tasks.check-go-fmt]
 description = "Check Go formatting"
-run = 'files=$(gofmt -l ./cmd ./internal); if [ -n "$files" ]; then echo "gofmt needed on:"; echo "$files"; exit 1; fi'
+run = "golangci-lint fmt --diff"
 
 [tasks.check-go-vet]
 description = "Run go vet"
