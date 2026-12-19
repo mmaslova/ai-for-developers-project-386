@@ -1,0 +1,6 @@
+﻿# .gitignore
+/bin/
+/dist/
+*.exe
+*.test
+*.out

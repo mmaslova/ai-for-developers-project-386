@@ -1,0 +1,137 @@
+﻿openapi: "3.0.3"
+info:
+  title: Call Booking Calendar API
+  version: 0.1.0
+  description: >
+    Backend skeleton for the call booking calendar service.
+    Owner publishes meeting types; guests book available slots.
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /meeting-types:
+    get:
+      operationId: listMeetingTypes
+      summary: List meeting types
+      responses:
+        "200":
+          description: Meeting types
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeetingType"
+    post:
+      operationId: createMeetingType
+      summary: Create a meeting type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMeetingTypeRequest"
+      responses:
+        "201":
+          description: Created meeting type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingType"
+  /bookings:
+    get:
+      operationId: listBookings
+      summary: List upcoming bookings
+      responses:
+        "200":
+          description: Bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+    post:
+      operationId: createBooking
+      summary: Create a booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+      responses:
+        "201":
+          description: Created booking
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+    MeetingType:
+      type: object
+      required: [id, name, description, durationMinutes]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        durationMinutes:
+          type: integer
+          minimum: 1
+    CreateMeetingTypeRequest:
+      type: object
+      required: [name, description, durationMinutes]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        durationMinutes:
+          type: integer
+          minimum: 1
+    Booking:
+      type: object
+      required: [id, meetingTypeId, guestName, startAt, endAt]
+      properties:
+        id:
+          type: string
+        meetingTypeId:
+          type: string
+        guestName:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+    CreateBookingRequest:
+      type: object
+      required: [meetingTypeId, guestName, startAt]
+      properties:
+        meetingTypeId:
+          type: string
+        guestName:
+          type: string
+        startAt:
+          type: string
+          format: date-time
