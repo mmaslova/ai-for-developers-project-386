@@ -97,18 +97,6 @@ model OwnerBooking extends Booking {
   durationMinutes: int32;
 }
 
-@doc("Public guest-facing booking list item without personal data or meeting type details.")
-model PublicBooking {
-  @doc("Server-generated unique booking identifier.")
-  id: string;
-
-  @doc("Moscow time with +03:00 offset.")
-  startAt: offsetDateTime;
-
-  @doc("Moscow time with +03:00 offset.")
-  endAt: offsetDateTime;
-}
-
 @doc("Request to create a booking.")
 model CreateBookingRequest {
   @doc("Identifier of an existing meeting type.")
@@ -220,11 +208,6 @@ model SlotAvailabilityResponse {
   @body body: SlotAvailability;
 }
 
-model BookingsResponse {
-  @statusCode statusCode: 200;
-  @body body: PublicBooking[];
-}
-
 model BookingCreatedResponse {
   @statusCode statusCode: 201;
   @body body: Booking;
@@ -291,11 +274,6 @@ namespace MeetingTypes {
 
 @route("/bookings")
 namespace Bookings {
-  @get
-  @operationId("listBookings")
-  @doc("List upcoming public bookings (id, startAt, endAt), ascending by startAt.")
-  op listBookings(): BookingsResponse | InternalErrorResponse;
-
   @post
   @operationId("createBooking")
   @doc("Create a booking; server revalidates all rules atomically.")
