@@ -68,7 +68,7 @@ export function BookPage() {
   const selectedType = meetingTypes.find((mt) => mt.id === form.meetingTypeId);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <div className="space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">Запись на звонок</h1>
         <p className="text-muted-foreground">

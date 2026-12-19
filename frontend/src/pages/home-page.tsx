@@ -1,77 +1,53 @@
-import { ArrowRight, CalendarClock, Clock3, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const features = [
-  {
-    title: "Типы встреч",
-    description: "Владелец задаёт название, описание и длительность встречи.",
-    icon: Clock3,
-  },
-  {
-    title: "Публичная запись",
-    description: "Гость выбирает тип встречи и свободный слот без регистрации.",
-    icon: CalendarClock,
-  },
-  {
-    title: "Без пересечений",
-    description: "Одно и то же время нельзя занять дважды, даже разными типами встреч.",
-    icon: ShieldCheck,
-  },
+const highlights = [
+  "Типы встреч с разной длительностью, слоты с 09:00 до 18:00 по Москве",
+  "Проверка конфликта при бронировании — одна встреча на слот",
+  "Запись на 14 дней вперёд и предстоящие записи в отдельном разделе",
 ];
 
 export function HomePage() {
   return (
-    <div className="space-y-10">
-      <section className="space-y-4 py-4">
-        <p className="text-sm font-medium text-muted-foreground">Сервис бронирования звонков</p>
-        <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">
-          Публикуйте доступное время и принимайте записи на звонки
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Каркас приложения: владелец создаёт типы встреч, гость бронирует слот, а запись появляется
-          в общем списке владельца.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild>
+    <div className="relative overflow-hidden bg-gradient-to-br from-[#dbe8ff] via-[#f3f6ff] to-[#ffe5d1]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-white" />
+      <section className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:py-24">
+        <div className="max-w-2xl">
+          <span className="inline-flex rounded-full bg-white/70 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-slate-700 shadow-sm ring-1 ring-white/80 backdrop-blur">
+            БЫСТРАЯ ЗАПИСЬ НА ЗВОНОК
+          </span>
+          <h1 className="mt-6 text-5xl font-bold tracking-tight text-slate-950 sm:text-6xl">
+            Calendar
+          </h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">
+            Один экран, понятные слоты, быстрая бронь. Выберите время и запишитесь на звонок без
+            лишних шагов.
+          </p>
+          <Button
+            asChild
+            size="lg"
+            className="mt-8 h-11 rounded-lg bg-orange-500 px-6 text-white shadow-sm hover:bg-orange-600"
+          >
             <Link to="/book">
-              Записаться <ArrowRight className="size-4" />
+              Записаться
+              <ArrowRight className="size-4" />
             </Link>
           </Button>
-          <Button asChild variant="outline">
-            <Link to="/owner">Страница владельца</Link>
-          </Button>
         </div>
-      </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        {features.map((feature) => (
-          <Card key={feature.title}>
-            <CardHeader>
-              <feature.icon className="mb-2 size-5 text-muted-foreground" />
-              <CardTitle>{feature.title}</CardTitle>
-              <CardDescription>{feature.description}</CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
-      </section>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Ограничения MVP</CardTitle>
-          <CardDescription>Зафиксированы в спецификации проекта.</CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          <ul className="list-disc space-y-2 pl-5">
-            <li>Нет авторизации, личных кабинетов и интеграций с внешними календарями.</li>
-            <li>Владелец один и задан заранее.</li>
-            <li>Окно записи — 14 календарных дней, часы работы 09:00–18:00 (Москва).</li>
-            <li>Данные хранятся в памяти процесса — перезапуск сбрасывает записи.</li>
+        <aside className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm">
+          <h2 className="text-xl font-bold tracking-tight text-slate-900">
+            Что доступно прямо сейчас
+          </h2>
+          <ul className="mt-5 list-disc space-y-3 pl-5 text-[15px] leading-relaxed text-slate-600 marker:text-orange-400">
+            {highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
           </ul>
-        </CardContent>
-      </Card>
+        </aside>
+      </section>
     </div>
   );
 }
