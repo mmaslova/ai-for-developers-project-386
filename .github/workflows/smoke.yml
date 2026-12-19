@@ -1,0 +1,43 @@
+﻿name: smoke
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Smoke test - app starts and responds
+        run: |
+          go run ./cmd/server &
+          APP_PID=$!
+          cleanup() {
+            kill "$APP_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for i in $(seq 1 45); do
+            if curl -sf http://localhost:8080/health > /tmp/health.json; then
+              echo "Health response:"
+              cat /tmp/health.json
+              grep -q '"status"[[:space:]]*:[[:space:]]*"ok"' /tmp/health.json
+              echo "Smoke test passed: application started and responds."
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "Smoke test failed: application did not respond on /health."
+          exit 1
