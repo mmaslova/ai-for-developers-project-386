@@ -42,17 +42,6 @@ func writeInternalError(w http.ResponseWriter) {
 	writeError(w, http.StatusInternalServerError, InternalError, "Внутренняя ошибка сервера.", nil)
 }
 
-func errorResponse(code ErrorCode, message string, fieldErrors map[string]string) ErrorResponse {
-	detail := ErrorDetail{
-		Code:    code,
-		Message: message,
-	}
-	if len(fieldErrors) > 0 {
-		detail.FieldErrors = &fieldErrors
-	}
-	return ErrorResponse{Error: detail}
-}
-
 func readJSON(r *http.Request, dst any) error {
 	defer func() { _ = r.Body.Close() }()
 	dec := json.NewDecoder(r.Body)
