@@ -112,9 +112,9 @@ depends = ["frontend-build-sdk"]
 run = "npm --prefix frontend test"
 
 [tasks.check-smoke]
-description = "Run smoke test (start server, check /health)"
+description = "Run smoke tests (start real server, check /health and live API responses)"
 depends = ["contract:check"]
-run = "go test ./internal/smoke -run TestHealthSmoke -count=1"
+run = "go test ./internal/smoke -count=1"
 
 [tasks.check-openapi]
 description = "Lint OpenAPI spec"
