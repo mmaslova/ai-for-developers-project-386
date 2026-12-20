@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,28 +19,58 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
+const meetingTypes = [
+  {
+    id: "intro-call",
+    name: "Созвон 30 минут",
+    description: "Коротко обсудим задачу",
+    durationMinutes: 30,
+  },
+  {
+    id: "deep-dive",
+    name: "Глубокий разбор",
+    description: "Подробно разберём детали",
+    durationMinutes: 90,
+  },
+];
+
+function slotsPayload() {
+  return {
+    meetingTypeId: "intro-call",
+    windowStart: "2026-03-10",
+    windowEnd: "2026-03-23",
+    timezone: "Europe/Moscow",
+    days: [
+      {
+        date: "2026-03-10",
+        slots: [
+          {
+            startAt: "2026-03-10T09:00:00+03:00",
+            endAt: "2026-03-10T09:30:00+03:00",
+            status: "available",
+          },
+          {
+            startAt: "2026-03-10T10:00:00+03:00",
+            endAt: "2026-03-10T10:30:00+03:00",
+            status: "booked",
+          },
+        ],
+      },
+      {
+        date: "2026-03-11",
+        slots: [],
+      },
+    ],
+  };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("Страница записи", () => {
   it("загружает и показывает список типов встреч через SDK", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse([
-        {
-          id: "intro-call",
-          name: "Созвон 30 минут",
-          description: "Коротко обсудим задачу",
-          durationMinutes: 30,
-        },
-        {
-          id: "deep-dive",
-          name: "Глубокий разбор",
-          description: "Подробно разберём детали",
-          durationMinutes: 90,
-        },
-      ]),
-    );
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(meetingTypes));
     vi.stubGlobal("fetch", fetchMock);
 
     renderBookPage();
@@ -91,6 +121,118 @@ describe("Страница записи", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Внутренняя ошибка сервера.");
+    });
+  });
+});
+
+describe("Выбор типа встречи и слоты", () => {
+  it("по умолчанию не выбирает тип встречи и не запрашивает слоты", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(meetingTypes));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderBookPage();
+
+    expect(await screen.findByText("Созвон 30 минут")).toBeInTheDocument();
+    expect(
+      screen.getByText("Выберите тип встречи, чтобы увидеть доступные слоты."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Загрузка слотов...")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("после выбора типа загружает дни и слоты, занятые слоты недоступны, можно переключить день", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse(meetingTypes));
+      }
+      if (url.endsWith("/api/meeting-types/intro-call/slots")) {
+        return Promise.resolve(jsonResponse(slotsPayload()));
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderBookPage();
+    expect(await screen.findByText("Созвон 30 минут")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Созвон 30 минут/ }));
+
+    expect(await screen.findByRole("button", { name: "09:00–09:30" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "10:00–10:30, занято" })).toBeDisabled();
+
+    expect(screen.getByRole("button", { name: /2026-03-10/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /2026-03-11/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /2026-03-11/ }));
+    expect(await screen.findByText("На этот день нет слотов.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "09:00–09:30" })).not.toBeInTheDocument();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/meeting-types/intro-call/slots"),
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("показывает состояние загрузки, пока слоты не получены", async () => {
+    let resolveSlots: (response: Response) => void = () => {};
+    const slotsPromise = new Promise<Response>((resolve) => {
+      resolveSlots = resolve;
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse(meetingTypes));
+      }
+      if (url.endsWith("/api/meeting-types/intro-call/slots")) {
+        return slotsPromise;
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderBookPage();
+    expect(await screen.findByText("Созвон 30 минут")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Созвон 30 минут/ }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Загрузка слотов...");
+    resolveSlots(jsonResponse(slotsPayload()));
+    expect(await screen.findByRole("button", { name: "09:00–09:30" })).toBeEnabled();
+    expect(screen.queryByText("Загрузка слотов...")).not.toBeInTheDocument();
+  });
+
+  it("показывает ошибку загрузки слотов", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse(meetingTypes));
+      }
+      if (url.endsWith("/api/meeting-types/intro-call/slots")) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "meeting_type_not_found",
+                message: "Тип встречи не найден.",
+              },
+            },
+            404,
+          ),
+        );
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderBookPage();
+    expect(await screen.findByText("Созвон 30 минут")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Созвон 30 минут/ }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Тип встречи не найден.");
     });
   });
 });

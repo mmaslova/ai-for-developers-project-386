@@ -6,6 +6,9 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/mmaslova/ai-for-developers-project-386/internal/domain"
 )
@@ -13,12 +16,30 @@ import (
 type Server struct {
 	mu           sync.Mutex
 	meetingTypes []domain.MeetingType
+	bookings     []domain.Booking
+	now          func() time.Time
 }
 
-func NewServer() *Server {
-	return &Server{
-		meetingTypes: make([]domain.MeetingType, 0),
+// Option configures a Server.
+type Option func(*Server)
+
+// WithClock overrides the server clock (used by tests).
+func WithClock(clock func() time.Time) Option {
+	return func(s *Server) {
+		s.now = clock
 	}
+}
+
+func NewServer(opts ...Option) *Server {
+	s := &Server{
+		meetingTypes: make([]domain.MeetingType, 0),
+		bookings:     make([]domain.Booking, 0),
+		now:          time.Now,
+	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -73,6 +94,15 @@ func (s *Server) meetingTypeExists(id string) bool {
 	return false
 }
 
+func (s *Server) findMeetingType(id string) (domain.MeetingType, bool) {
+	for _, mt := range s.meetingTypes {
+		if mt.ID == id {
+			return mt, true
+		}
+	}
+	return domain.MeetingType{}, false
+}
+
 func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, Health{Status: "ok"})
 }
@@ -120,8 +150,51 @@ func (s *Server) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, meetingTypeFromDomain(mt))
 }
 
-func (s *Server) GetMeetingTypeSlots(w http.ResponseWriter, _ *http.Request, _ string) {
-	writeInternalError(w)
+func (s *Server) GetMeetingTypeSlots(w http.ResponseWriter, _ *http.Request, meetingTypeId string) {
+	s.mu.Lock()
+	mt, ok := s.findMeetingType(meetingTypeId)
+	if !ok {
+		s.mu.Unlock()
+		writeError(w, http.StatusNotFound, MeetingTypeNotFound, "Тип встречи не найден.", nil)
+		return
+	}
+	now := s.now()
+	bookings := make([]domain.Booking, len(s.bookings))
+	copy(bookings, s.bookings)
+	s.mu.Unlock()
+
+	days := domain.Availability(now, mt, bookings)
+	dates := domain.BookingWindowDates(now)
+	windowStart := dates[0]
+	windowEnd := dates[len(dates)-1]
+
+	respDays := make([]DaySlots, len(days))
+	for i, day := range days {
+		slots := make([]Slot, len(day.Slots))
+		for j, slot := range day.Slots {
+			status := Available
+			if slot.Booked {
+				status = Booked
+			}
+			slots[j] = Slot{
+				StartAt: domain.ToMoscow(slot.StartAt),
+				EndAt:   domain.ToMoscow(slot.EndAt),
+				Status:  status,
+			}
+		}
+		respDays[i] = DaySlots{
+			Date:  openapi_types.Date{Time: day.Date},
+			Slots: slots,
+		}
+	}
+
+	writeJSON(w, http.StatusOK, SlotAvailability{
+		MeetingTypeId: mt.ID,
+		WindowStart:   openapi_types.Date{Time: windowStart},
+		WindowEnd:     openapi_types.Date{Time: windowEnd},
+		Timezone:      EuropeMoscow,
+		Days:          respDays,
+	})
 }
 
 func (s *Server) CreateBooking(w http.ResponseWriter, _ *http.Request) {

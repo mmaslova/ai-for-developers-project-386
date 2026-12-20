@@ -107,7 +107,6 @@ func TestUnimplementedOperationsReturnInternalErrorEnvelope(t *testing.T) {
 		path   string
 		body   []byte
 	}{
-		{name: "slots", method: http.MethodGet, path: "/meeting-types/intro-call/slots"},
 		{name: "create booking", method: http.MethodPost, path: "/bookings", body: []byte(`{}`)},
 		{name: "owner bookings", method: http.MethodGet, path: "/owner/bookings"},
 	}
