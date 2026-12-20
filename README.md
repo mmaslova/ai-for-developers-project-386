@@ -110,7 +110,7 @@ backend (`go run ./cmd/server` на `:8080`) и Vite dev server на `:5173`. С
 
 Релизы готовятся автоматически через `release-please` (`.github/workflows/release-please.yml`,
 `release-please-config.json`, `.release-please-manifest.json`) по Conventional Commits при пуше в `main`.
-Workflow создаёт release PR с обновлённой версией и `CHANGELOG.md`; после его merge создаётся GitHub Release.
+Workflow создаёт release PR с обновлённой версией в `version.txt` и `CHANGELOG.md`; после его merge создаётся GitHub Release.
 Чтобы workflow мог открывать PR, в настройках репозитория должно быть разрешено создание PR через
 `GITHUB_TOKEN` (Settings → Actions → General → Workflow permissions).
 
