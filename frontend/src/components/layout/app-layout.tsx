@@ -3,10 +3,7 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { to: "/book", label: "Записаться" },
-  { to: "/bookings", label: "Предстоящие записи" },
-];
+const navItems = [{ to: "/book", label: "Записаться" }];
 
 export function AppLayout() {
   return (

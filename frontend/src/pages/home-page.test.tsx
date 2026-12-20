@@ -33,7 +33,7 @@ describe("Главная страница", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Типы встреч с разной длительностью, слоты с 09:00 до 18:00 по Москве",
       "Проверка конфликта при бронировании — одна встреча на слот",
-      "Запись на 14 дней вперёд и предстоящие записи в отдельном разделе",
+      "Запись на 14 дней вперёд и предстоящие записи в разделе владельца",
     ]);
     expect(screen.queryByText("Ограничения MVP")).not.toBeInTheDocument();
   });
@@ -50,11 +50,11 @@ describe("Главная страница", () => {
       "href",
       "/book",
     );
-    expect(within(header).getByRole("link", { name: "Предстоящие записи" })).toHaveAttribute(
-      "href",
-      "/bookings",
-    );
+    expect(
+      within(header).queryByRole("link", { name: "Предстоящие записи" }),
+    ).not.toBeInTheDocument();
     expect(within(header).queryByRole("link", { name: "Главная" })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="/bookings"]')).toBeNull();
   });
 
   it("держит ссылку на страницу владельца в футере", () => {

@@ -34,7 +34,8 @@
 - `frontend/src/lib/api.ts` wraps the generated `@calendar/api-sdk` client and calls `/api/...`; the Vite dev server
   proxies `/api` to `http://localhost:8080` and strips the prefix (`frontend/vite.config.ts`). `/book` renders meeting
   types from `GET /meeting-types` via the generated SDK.
-- UI routes: `/`, `/owner`, `/book`, `/bookings` (placeholder page for upcoming bookings).
+- UI routes: `/` (static home), `/book`, `/owner`; `/home` redirects to `/`; unknown paths render the 404 page
+  in the shared layout.
 
 ## Run locally
 
