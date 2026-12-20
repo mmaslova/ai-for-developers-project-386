@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { MeetingType, OwnerBooking } from "@/types";
 
 const emptyForm = {
@@ -33,6 +33,18 @@ export function OwnerPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function updateField(field: keyof typeof emptyForm, value: string) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    const serverField = field === "durationMinutes" ? "durationMinutes" : field;
+    setFieldErrors((prev) => {
+      if (!(serverField in prev)) return prev;
+      const next = { ...prev };
+      delete next[serverField];
+      return next;
+    });
+  }
 
   async function loadData() {
     setLoading(true);
@@ -79,6 +91,7 @@ export function OwnerPage() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    setFieldErrors({});
     try {
       await api.createMeetingType({
         id: form.id.trim(),
@@ -89,6 +102,9 @@ export function OwnerPage() {
       setForm(emptyForm);
       await loadData();
     } catch (err) {
+      if (err instanceof ApiError) {
+        setFieldErrors(err.fieldErrors ?? {});
+      }
       setError(err instanceof Error ? err.message : "Не удалось создать тип встречи");
     } finally {
       setSubmitting(false);
@@ -129,30 +145,51 @@ export function OwnerPage() {
                 <Input
                   id="id"
                   value={form.id}
-                  onChange={(e) => setForm((prev) => ({ ...prev, id: e.target.value }))}
+                  onChange={(e) => updateField("id", e.target.value)}
                   placeholder="intro-call"
+                  aria-invalid={Boolean(fieldErrors.id)}
+                  aria-describedby={fieldErrors.id ? "id-error" : undefined}
                   required
                 />
+                {fieldErrors.id ? (
+                  <p id="id-error" className="text-sm text-destructive">
+                    {fieldErrors.id}
+                  </p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="name">Название</Label>
                 <Input
                   id="name"
                   value={form.name}
-                  onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                  onChange={(e) => updateField("name", e.target.value)}
                   placeholder="Созвон на 30 минут"
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={fieldErrors.name ? "name-error" : undefined}
                   required
                 />
+                {fieldErrors.name ? (
+                  <p id="name-error" className="text-sm text-destructive">
+                    {fieldErrors.name}
+                  </p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="description">Описание</Label>
                 <Textarea
                   id="description"
                   value={form.description}
-                  onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                  onChange={(e) => updateField("description", e.target.value)}
                   placeholder="Коротко о формате встречи"
+                  aria-invalid={Boolean(fieldErrors.description)}
+                  aria-describedby={fieldErrors.description ? "description-error" : undefined}
                   required
                 />
+                {fieldErrors.description ? (
+                  <p id="description-error" className="text-sm text-destructive">
+                    {fieldErrors.description}
+                  </p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="duration">Длительность (минуты)</Label>
@@ -161,11 +198,16 @@ export function OwnerPage() {
                   type="number"
                   min={1}
                   value={form.durationMinutes}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, durationMinutes: e.target.value }))
-                  }
+                  onChange={(e) => updateField("durationMinutes", e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.durationMinutes)}
+                  aria-describedby={fieldErrors.durationMinutes ? "duration-error" : undefined}
                   required
                 />
+                {fieldErrors.durationMinutes ? (
+                  <p id="duration-error" className="text-sm text-destructive">
+                    {fieldErrors.durationMinutes}
+                  </p>
+                ) : null}
               </div>
               <Button type="submit" className="w-full" disabled={submitting}>
                 <CalendarPlus2 className="size-4" />
@@ -196,6 +238,7 @@ export function OwnerPage() {
                           {mt.durationMinutes} мин
                         </div>
                       </div>
+                      <p className="mt-1 text-xs text-muted-foreground">id: {mt.id}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{mt.description}</p>
                     </div>
                   ))}
