@@ -106,6 +106,26 @@ backend (`go run ./cmd/server` на `:8080`) и Vite dev server на `:5173`. С
 5. **Запись появляется у владельца.** Владелец видит новую бронь в общем списке предстоящих встреч всех типов
    (с типом встречи, временем и данными гостя).
 
+### Деплой (Docker и Railway)
+
+`Dockerfile` собирает единый образ: Go-сервер отдаёт API и собранный frontend на порту из переменной
+`PORT` (по умолчанию `8080`). Локальная сборка и запуск:
+
+```bash
+docker build -t calendar .
+docker run --rm -p 8080:8080 -e PORT=8080 calendar
+```
+
+Проверка: `curl http://localhost:8080/health` вернёт `{"status":"ok"}`, а `http://localhost:8080/`
+откроет приложение. API доступно и по корневым путям (`/meeting-types`), и по префиксу `/api`
+(`/api/meeting-types`), который использует frontend.
+
+При пуше в `main` workflow `.github/workflows/docker-image.yml` собирает тот же образ и публикует его
+в GHCR как `ghcr.io/mmaslova/calendar-booking:<sha>` и `:latest`. Сервис Railway `calendar` в проекте
+`ai-for-developers-project-386` развёрнут из этого образа; `railway.json` задаёт healthcheck `/health`.
+Публичная ссылка: <https://calendar-production-69be4d50.up.railway.app>. Данные хранятся в памяти
+процесса, поэтому перезапуск контейнера на Railway сбрасывает встречи и брони.
+
 ### Релизы
 
 Релизы готовятся автоматически через `release-please` (`.github/workflows/release-please.yml`,
