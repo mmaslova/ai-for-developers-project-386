@@ -1,14 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api } from "@/lib/api";
-import type { MeetingType, SlotAvailability } from "@/types";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { api, ApiError } from "@/lib/api";
+import type { Booking, MeetingType, Slot, SlotAvailability } from "@/types";
+
+type BookingConfirmation = {
+  booking: Booking;
+  meetingTypeName: string;
+};
 
 function formatTime(value: string) {
   return new Intl.DateTimeFormat("ru-RU", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  }).format(new Date(value));
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
     timeZone: "Europe/Moscow",
   }).format(new Date(value));
 }
@@ -34,6 +52,13 @@ export function BookPage() {
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestFieldErrors, setGuestFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
   const slotsRequestRef = useRef(0);
 
   useEffect(() => {
@@ -60,7 +85,7 @@ export function BookPage() {
     };
   }, []);
 
-  async function loadSlots(meetingTypeId: string) {
+  async function loadSlots(meetingTypeId: string, preferredDate?: string | null) {
     const requestId = slotsRequestRef.current + 1;
     slotsRequestRef.current = requestId;
     setLoadingSlots(true);
@@ -69,10 +94,14 @@ export function BookPage() {
       const data = await api.getMeetingTypeSlots(meetingTypeId);
       if (slotsRequestRef.current !== requestId) return;
       setAvailability(data);
-      const firstAvailableDay = data.days.find((day) =>
-        day.slots.some((slot) => slot.status === "available"),
-      );
-      setSelectedDate(firstAvailableDay?.date ?? data.days[0]?.date ?? null);
+      if (preferredDate && data.days.some((day) => day.date === preferredDate)) {
+        setSelectedDate(preferredDate);
+      } else {
+        const firstAvailableDay = data.days.find((day) =>
+          day.slots.some((slot) => slot.status === "available"),
+        );
+        setSelectedDate(firstAvailableDay?.date ?? data.days[0]?.date ?? null);
+      }
     } catch (err) {
       if (slotsRequestRef.current !== requestId) return;
       setAvailability(null);
@@ -87,8 +116,55 @@ export function BookPage() {
     setSelectedTypeId(meetingTypeId);
     setAvailability(null);
     setSelectedDate(null);
+    setSelectedSlot(null);
+    setFormError(null);
+    setGuestFieldErrors({});
+    setConfirmation(null);
     setSlotsError(null);
     void loadSlots(meetingTypeId);
+  }
+
+  function handleSelectSlot(slot: Slot) {
+    setSelectedSlot(slot);
+    setFormError(null);
+    setGuestFieldErrors({});
+  }
+
+  async function handleCreateBooking(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selectedTypeId || !selectedSlot) return;
+
+    setSubmitting(true);
+    setFormError(null);
+    setGuestFieldErrors({});
+    try {
+      const booking = await api.createBooking({
+        meetingTypeId: selectedTypeId,
+        guestName,
+        guestEmail,
+        startAt: selectedSlot.startAt,
+      });
+      const meetingType = meetingTypes.find((item) => item.id === selectedTypeId);
+      setConfirmation({
+        booking,
+        meetingTypeName: meetingType?.name ?? selectedTypeId,
+      });
+      setSelectedSlot(null);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setGuestFieldErrors(err.fieldErrors ?? {});
+        const startAtError = err.fieldErrors?.startAt ?? err.fieldErrors?.meetingTypeId;
+        setFormError(startAtError ?? err.message);
+        if (err.code === "slot_conflict") {
+          setSelectedSlot(null);
+          await loadSlots(selectedTypeId, selectedDate);
+        }
+      } else {
+        setFormError(err instanceof Error ? err.message : "Не удалось создать бронь");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const selectedDay =
@@ -159,11 +235,47 @@ export function BookPage() {
         )}
       </section>
 
-      {selectedTypeId ? (
+      {confirmation ? (
+        <Card role="status">
+          <CardHeader>
+            <CardTitle>
+              <h2 className="text-base font-semibold">Вы записаны</h2>
+            </CardTitle>
+            <CardDescription>Подтверждение брони</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p>
+              Тип встречи: <span className="font-medium">{confirmation.meetingTypeName}</span>
+            </p>
+            <p>
+              Время:{" "}
+              <span className="font-medium">
+                {formatDate(confirmation.booking.startAt)},{" "}
+                {formatTime(confirmation.booking.startAt)}–{formatTime(confirmation.booking.endAt)}
+              </span>{" "}
+              (Москва)
+            </p>
+            <p>
+              Гость:{" "}
+              <span className="font-medium">
+                {confirmation.booking.guestName} ({confirmation.booking.guestEmail})
+              </span>
+            </p>
+          </CardContent>
+        </Card>
+      ) : selectedTypeId ? (
         <section className="space-y-3" aria-labelledby="slots-heading">
           <h2 id="slots-heading" className="text-lg font-semibold">
             2. Выберите день и время
           </h2>
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+            >
+              {formError}
+            </div>
+          ) : null}
           {loadingSlots ? (
             <p role="status" className="text-sm text-muted-foreground">
               Загрузка слотов...
@@ -186,7 +298,10 @@ export function BookPage() {
                       type="button"
                       aria-label={`${day.date}: ${formatDayLabel(day.date)}`}
                       aria-pressed={isSelected}
-                      onClick={() => setSelectedDate(day.date)}
+                      onClick={() => {
+                        setSelectedDate(day.date);
+                        setSelectedSlot(null);
+                      }}
                       className={
                         isSelected
                           ? "rounded-md border border-primary bg-primary/10 px-3 py-2 text-sm font-medium"
@@ -213,16 +328,21 @@ export function BookPage() {
                     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                       {selectedDay.slots.map((slot) => {
                         const booked = slot.status === "booked";
+                        const isSelected = selectedSlot?.startAt === slot.startAt;
                         return (
                           <li key={slot.startAt}>
                             <button
                               type="button"
-                              disabled={booked}
+                              disabled={booked || submitting}
                               aria-label={`${formatTime(slot.startAt)}–${formatTime(slot.endAt)}${booked ? ", занято" : ""}`}
+                              aria-pressed={isSelected}
+                              onClick={() => handleSelectSlot(slot)}
                               className={
                                 booked
                                   ? "w-full cursor-not-allowed rounded-md border px-3 py-2 text-sm text-muted-foreground line-through opacity-60"
-                                  : "w-full rounded-md border px-3 py-2 text-sm transition-colors hover:border-primary hover:bg-primary/5"
+                                  : isSelected
+                                    ? "w-full rounded-md border border-primary bg-primary/10 px-3 py-2 text-sm font-medium"
+                                    : "w-full rounded-md border px-3 py-2 text-sm transition-colors hover:border-primary hover:bg-primary/5"
                               }
                             >
                               {formatTime(slot.startAt)}–{formatTime(slot.endAt)}
@@ -235,6 +355,66 @@ export function BookPage() {
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {selectedSlot ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  <h3 className="text-base font-semibold">3. Ваши данные</h3>
+                </CardTitle>
+                <CardDescription>
+                  {selectedDay ? `${formatDayLabel(selectedDay.date)}, ` : ""}
+                  {formatTime(selectedSlot.startAt)}–{formatTime(selectedSlot.endAt)} (Москва)
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form className="space-y-4" onSubmit={handleCreateBooking}>
+                  <div className="space-y-2">
+                    <Label htmlFor="guest-name">Имя</Label>
+                    <Input
+                      id="guest-name"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      placeholder="Анна"
+                      aria-invalid={Boolean(guestFieldErrors.guestName)}
+                      aria-describedby={guestFieldErrors.guestName ? "guest-name-error" : undefined}
+                      disabled={submitting}
+                      required
+                    />
+                    {guestFieldErrors.guestName ? (
+                      <p id="guest-name-error" className="text-sm text-destructive">
+                        {guestFieldErrors.guestName}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="guest-email">Email</Label>
+                    <Input
+                      id="guest-email"
+                      type="email"
+                      value={guestEmail}
+                      onChange={(e) => setGuestEmail(e.target.value)}
+                      placeholder="guest@example.com"
+                      aria-invalid={Boolean(guestFieldErrors.guestEmail)}
+                      aria-describedby={
+                        guestFieldErrors.guestEmail ? "guest-email-error" : undefined
+                      }
+                      disabled={submitting}
+                      required
+                    />
+                    {guestFieldErrors.guestEmail ? (
+                      <p id="guest-email-error" className="text-sm text-destructive">
+                        {guestFieldErrors.guestEmail}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button type="submit" className="w-full" disabled={submitting}>
+                    {submitting ? "Отправка..." : "Записаться"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
           ) : null}
         </section>
       ) : (

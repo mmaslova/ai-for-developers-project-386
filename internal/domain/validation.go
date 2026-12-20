@@ -67,3 +67,55 @@ func ValidateMeetingType(in MeetingTypeInput) (MeetingType, map[string]string) {
 		DurationMinutes: in.DurationMinutes,
 	}, nil
 }
+
+// BookingGuestInput holds raw guest fields before normalization.
+type BookingGuestInput struct {
+	GuestName  string
+	GuestEmail string
+}
+
+func validateGuestEmail(email string) bool {
+	if email == "" || utf8.RuneCountInString(email) > MaxGuestEmailLen {
+		return false
+	}
+	if strings.ContainsAny(email, " \t\r\n") {
+		return false
+	}
+	if strings.Count(email, "@") != 1 {
+		return false
+	}
+	local, domainPart, found := strings.Cut(email, "@")
+	if !found || local == "" || domainPart == "" {
+		return false
+	}
+	if !strings.Contains(domainPart, ".") || strings.HasPrefix(domainPart, ".") || strings.HasSuffix(domainPart, ".") || strings.Contains(domainPart, "..") {
+		return false
+	}
+	return true
+}
+
+// ValidateBookingGuest validates and normalizes guest name and email.
+func ValidateBookingGuest(in BookingGuestInput) (string, string, map[string]string) {
+	fieldErrors := make(map[string]string)
+
+	name := strings.TrimSpace(in.GuestName)
+	switch {
+	case name == "":
+		fieldErrors["guestName"] = "Укажите имя гостя."
+	case utf8.RuneCountInString(name) > MaxGuestNameLen:
+		fieldErrors["guestName"] = "Имя должно быть не длиннее 100 символов."
+	}
+
+	email := strings.TrimSpace(in.GuestEmail)
+	switch {
+	case email == "":
+		fieldErrors["guestEmail"] = "Укажите email гостя."
+	case !validateGuestEmail(email):
+		fieldErrors["guestEmail"] = "Укажите корректный email (например, name@example.com)."
+	}
+
+	if len(fieldErrors) > 0 {
+		return "", "", fieldErrors
+	}
+	return name, email, nil
+}

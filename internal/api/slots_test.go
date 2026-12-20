@@ -231,6 +231,67 @@ func TestSlotsTodayStrictlyFutureAndMidnightShift(t *testing.T) {
 	})
 }
 
+func statusByStart(t *testing.T, slots []api.Slot, start string) api.SlotStatus {
+	t.Helper()
+	for _, slot := range slots {
+		if slot.StartAt.Format("15:04") == start {
+			return slot.Status
+		}
+	}
+	t.Fatalf("slot starting %s not found in %v", start, slotTimes(slots))
+	return ""
+}
+
+func TestSlotsBookedStatusesWithFullAndPartialOverlap(t *testing.T) {
+	now := time.Date(2026, 3, 10, 10, 0, 0, 0, msk)
+	handler := newHandlerWithClock(now)
+	createTypeForSlots(t, handler, "short", 30)
+	createTypeForSlots(t, handler, "long", 45)
+
+	// Book a 45-minute slot of another meeting type: 10:00-10:45.
+	rec := doRequest(t, handler, http.MethodPost, "/bookings",
+		createBookingPayload("long", "Гость", "guest@example.com", "2026-03-11T10:00:00+03:00"))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("booking status = %d, want %d (body=%s)", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+
+	short, errEnv := getSlots(t, handler, "short")
+	if errEnv != nil {
+		t.Fatalf("unexpected error: %+v", errEnv)
+	}
+	shortDay := short.Days[1].Slots
+	wantShort := map[string]api.SlotStatus{
+		"09:00": api.Available,
+		"09:30": api.Available, // adjacent before 10:00
+		"10:00": api.Booked,    // full overlap
+		"10:30": api.Booked,    // partial overlap with another meeting type
+		"11:00": api.Available, // adjacent after 10:45
+	}
+	for start, want := range wantShort {
+		if got := statusByStart(t, shortDay, start); got != want {
+			t.Fatalf("short slot %s status = %q, want %q", start, got, want)
+		}
+	}
+
+	long, errEnv := getSlots(t, handler, "long")
+	if errEnv != nil {
+		t.Fatalf("unexpected error: %+v", errEnv)
+	}
+	longDay := long.Days[1].Slots
+	wantLong := map[string]api.SlotStatus{
+		"09:00": api.Available, // 09:00-09:45
+		"09:30": api.Booked,    // 09:30-10:15 partial overlap
+		"10:00": api.Booked,    // exact overlap
+		"10:30": api.Booked,    // 10:30-11:15 partial overlap
+		"11:00": api.Available, // 11:00-11:45 adjacent
+	}
+	for start, want := range wantLong {
+		if got := statusByStart(t, longDay, start); got != want {
+			t.Fatalf("long slot %s status = %q, want %q", start, got, want)
+		}
+	}
+}
+
 func TestSlotsUnknownMeetingType(t *testing.T) {
 	now := time.Date(2026, 3, 10, 10, 0, 0, 0, msk)
 	handler := newHandlerWithClock(now)

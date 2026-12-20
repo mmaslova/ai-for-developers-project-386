@@ -3,8 +3,10 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,10 +16,11 @@ import (
 )
 
 type Server struct {
-	mu           sync.Mutex
-	meetingTypes []domain.MeetingType
-	bookings     []domain.Booking
-	now          func() time.Time
+	mu            sync.Mutex
+	meetingTypes  []domain.MeetingType
+	bookings      []domain.Booking
+	nextBookingID int
+	now           func() time.Time
 }
 
 // Option configures a Server.
@@ -197,8 +200,105 @@ func (s *Server) GetMeetingTypeSlots(w http.ResponseWriter, _ *http.Request, mee
 	})
 }
 
-func (s *Server) CreateBooking(w http.ResponseWriter, _ *http.Request) {
-	writeInternalError(w)
+type createBookingRaw struct {
+	MeetingTypeID *string         `json:"meetingTypeId"`
+	GuestName     *string         `json:"guestName"`
+	GuestEmail    *string         `json:"guestEmail"`
+	StartAt       json.RawMessage `json:"startAt"`
+}
+
+func derefString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func bookingFromDomain(b domain.Booking) Booking {
+	return Booking{
+		Id:            b.ID,
+		MeetingTypeId: b.MeetingTypeID,
+		GuestName:     b.GuestName,
+		GuestEmail:    b.GuestEmail,
+		StartAt:       domain.ToMoscow(b.StartAt),
+		EndAt:         domain.ToMoscow(b.EndAt),
+		CreatedAt:     domain.ToMoscow(b.CreatedAt),
+	}
+}
+
+func (s *Server) CreateBooking(w http.ResponseWriter, r *http.Request) {
+	var req createBookingRaw
+	if err := readJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, ValidationError, "Некорректный JSON в теле запроса.", nil)
+		return
+	}
+
+	fieldErrors := make(map[string]string)
+	meetingTypeID := derefString(req.MeetingTypeID)
+	if strings.TrimSpace(meetingTypeID) == "" {
+		fieldErrors["meetingTypeId"] = "Укажите тип встречи."
+	}
+
+	guestName, guestEmail, guestErrors := domain.ValidateBookingGuest(domain.BookingGuestInput{
+		GuestName:  derefString(req.GuestName),
+		GuestEmail: derefString(req.GuestEmail),
+	})
+	for field, message := range guestErrors {
+		fieldErrors[field] = message
+	}
+
+	var startAt time.Time
+	if len(req.StartAt) == 0 {
+		fieldErrors["startAt"] = "Укажите время старта."
+	} else if err := json.Unmarshal(req.StartAt, &startAt); err != nil {
+		fieldErrors["startAt"] = "Неверный формат времени старта (ожидается RFC3339)."
+	}
+
+	if len(fieldErrors) > 0 {
+		writeError(w, http.StatusBadRequest, ValidationError, "Проверьте заполнение полей.", fieldErrors)
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	mt, ok := s.findMeetingType(meetingTypeID)
+	if !ok {
+		writeError(w, http.StatusNotFound, MeetingTypeNotFound, "Тип встречи не найден.", nil)
+		return
+	}
+
+	now := s.now()
+	if message := domain.ValidateBookingStart(now, startAt, mt.DurationMinutes); message != "" {
+		writeError(w, http.StatusBadRequest, ValidationError, "Проверьте заполнение полей.", map[string]string{
+			"startAt": message,
+		})
+		return
+	}
+
+	normalizedStart := domain.ToMoscow(startAt)
+	endAt := normalizedStart.Add(time.Duration(mt.DurationMinutes) * time.Minute)
+	createdAt := domain.ToMoscow(now)
+
+	for _, existing := range s.bookings {
+		if domain.IntervalsOverlap(normalizedStart, endAt, existing.StartAt, existing.EndAt) {
+			writeError(w, http.StatusConflict, SlotConflict, "Это время уже занято. Выберите другой слот.", nil)
+			return
+		}
+	}
+
+	s.nextBookingID++
+	booking := domain.Booking{
+		ID:            fmt.Sprintf("booking-%d", s.nextBookingID),
+		MeetingTypeID: mt.ID,
+		GuestName:     guestName,
+		GuestEmail:    guestEmail,
+		StartAt:       normalizedStart,
+		EndAt:         endAt,
+		CreatedAt:     createdAt,
+	}
+	s.bookings = append(s.bookings, booking)
+	writeJSON(w, http.StatusCreated, bookingFromDomain(booking))
 }
 
 func (s *Server) ListOwnerBookings(w http.ResponseWriter, _ *http.Request) {

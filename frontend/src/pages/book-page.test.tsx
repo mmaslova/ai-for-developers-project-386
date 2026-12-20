@@ -236,3 +236,168 @@ describe("Выбор типа встречи и слоты", () => {
     });
   });
 });
+
+function bookingResponse(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "booking-1",
+    meetingTypeId: "intro-call",
+    guestName: "Анна",
+    guestEmail: "anna@example.com",
+    startAt: "2026-03-10T09:00:00+03:00",
+    endAt: "2026-03-10T09:30:00+03:00",
+    createdAt: "2026-03-10T08:00:00+03:00",
+    ...overrides,
+  };
+}
+
+async function openGuestForm() {
+  renderBookPage();
+  expect(await screen.findByText("Созвон 30 минут")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Созвон 30 минут/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "09:00–09:30" }));
+}
+
+function fillGuestForm(name = "Анна", email = "anna@example.com") {
+  fireEvent.change(screen.getByLabelText("Имя"), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+}
+
+describe("Создание брони на /book", () => {
+  it("отправляет имя и email, блокирует кнопку и показывает подтверждение", async () => {
+    let resolveBooking: (response: Response) => void = () => {};
+    const bookingPromise = new Promise<Response>((resolve) => {
+      resolveBooking = resolve;
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse(meetingTypes));
+      }
+      if (url.endsWith("/api/meeting-types/intro-call/slots")) {
+        return Promise.resolve(jsonResponse(slotsPayload()));
+      }
+      if (url.endsWith("/api/bookings") && init?.method === "POST") {
+        const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
+        expect(payload).toEqual({
+          meetingTypeId: "intro-call",
+          guestName: "Анна",
+          guestEmail: "anna@example.com",
+          startAt: "2026-03-10T09:00:00+03:00",
+        });
+        return bookingPromise;
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await openGuestForm();
+    expect(screen.getByRole("heading", { name: "3. Ваши данные" })).toBeInTheDocument();
+    expect(screen.getByText(/09:00–09:30 \(Москва\)/)).toBeInTheDocument();
+    fillGuestForm();
+    fireEvent.click(screen.getByRole("button", { name: "Записаться" }));
+
+    const submitButton = screen.getByRole("button", { name: "Отправка..." });
+    expect(submitButton).toBeDisabled();
+    resolveBooking(jsonResponse(bookingResponse(), 201));
+
+    expect(await screen.findByText("Вы записаны")).toBeInTheDocument();
+    expect(screen.getByText(/Тип встречи:/)).toHaveTextContent("Созвон 30 минут");
+    expect(screen.getByText(/10 марта 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/09:00–09:30/)).toBeInTheDocument();
+    expect(screen.getByText(/Анна \(anna@example.com\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Записаться" })).not.toBeInTheDocument();
+  });
+
+  it("показывает fieldErrors под полями гостя", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse(meetingTypes));
+      }
+      if (url.endsWith("/api/meeting-types/intro-call/slots")) {
+        return Promise.resolve(jsonResponse(slotsPayload()));
+      }
+      if (url.endsWith("/api/bookings") && init?.method === "POST") {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "validation_error",
+                message: "Проверьте заполнение полей.",
+                fieldErrors: {
+                  guestName: "Укажите имя гостя.",
+                  guestEmail: "Укажите корректный email (например, name@example.com).",
+                },
+              },
+            },
+            400,
+          ),
+        );
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await openGuestForm();
+    fillGuestForm();
+    fireEvent.click(screen.getByRole("button", { name: "Записаться" }));
+
+    expect(await screen.findByText("Укажите имя гостя.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Укажите корректный email (например, name@example.com)."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Проверьте заполнение полей.");
+    expect(screen.getByLabelText("Имя")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Записаться" })).toBeEnabled();
+  });
+
+  it("при конфликте 409 показывает сообщение и обновляет доступность слотов", async () => {
+    let slotsCalls = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse(meetingTypes));
+      }
+      if (url.endsWith("/api/meeting-types/intro-call/slots")) {
+        slotsCalls++;
+        const payload = slotsPayload();
+        if (slotsCalls > 1) {
+          payload.days[0].slots[0].status = "booked";
+        }
+        return Promise.resolve(jsonResponse(payload));
+      }
+      if (url.endsWith("/api/bookings") && init?.method === "POST") {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "slot_conflict",
+                message: "Это время уже занято. Выберите другой слот.",
+              },
+            },
+            409,
+          ),
+        );
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await openGuestForm();
+    fillGuestForm();
+    fireEvent.click(screen.getByRole("button", { name: "Записаться" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Это время уже занято. Выберите другой слот.",
+      );
+    });
+    expect(await screen.findByRole("button", { name: "09:00–09:30, занято" })).toBeDisabled();
+    expect(screen.queryByRole("heading", { name: "3. Ваши данные" })).not.toBeInTheDocument();
+    expect(slotsCalls).toBe(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Это время уже занято. Выберите другой слот.",
+    );
+  });
+});
