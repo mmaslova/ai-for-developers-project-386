@@ -25,11 +25,7 @@ export function HomePage() {
             Один экран, понятные слоты, быстрая бронь. Выберите время и запишитесь на звонок без
             лишних шагов.
           </p>
-          <Button
-            asChild
-            size="lg"
-            className="mt-8 h-11 rounded-lg bg-orange-500 px-6 text-white shadow-sm hover:bg-orange-600"
-          >
+          <Button asChild size="lg" className="mt-8 h-11 rounded-full px-6">
             <Link to="/book">
               Записаться
               <ArrowRight className="size-4" />
@@ -37,7 +33,7 @@ export function HomePage() {
           </Button>
         </div>
 
-        <aside className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm">
+        <aside className="rounded-3xl border border-white/95 bg-white/95 p-8 shadow-[0_14px_40px_rgba(30,64,175,0.08)] backdrop-blur-sm">
           <h2 className="text-xl font-bold tracking-tight text-slate-900">
             Что доступно прямо сейчас
           </h2>
