@@ -61,6 +61,7 @@
 
 - Use Conventional Commits: `<type>(<scope>): <summary>` (scope optional), e.g. `feat: add booking API`,
   `fix: handle slot overlap`, `ci: run quality gates`.
+- Reference the ticket the commit closes in the summary, e.g. `feat: запись на свободный слот (#12)`.
 - Common types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
 - The summary is short, imperative, lowercase, and without a trailing period.
 
