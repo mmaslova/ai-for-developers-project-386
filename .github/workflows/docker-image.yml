@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           image="${REGISTRY}/${IMAGE_NAME,,}"
           echo "${REGISTRY_TOKEN}" | docker login "${REGISTRY}" -u "${GITHUB_ACTOR}" --password-stdin
-          docker build -t "${image}:latest" -t "${image}:${GITHUB_SHA::7}" .
+          docker build --provenance=false --sbom=false -t "${image}:latest" -t "${image}:${GITHUB_SHA::7}" .
           docker push "${image}:latest"
           docker push "${image}:${GITHUB_SHA::7}"
 
