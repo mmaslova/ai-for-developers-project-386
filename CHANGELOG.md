@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/mmaslova/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* serve frontend from Go server and add Docker deploy ([999ba9c](https://github.com/mmaslova/ai-for-developers-project-386/commit/999ba9c12f7ce55c775a5d91717a3768456cb30c))
+
 ## [0.2.0](https://github.com/mmaslova/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
