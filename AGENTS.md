@@ -81,3 +81,8 @@ See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### MCP servers
+
+Project MCP configuration for OpenCode and OpenChamber is in `opencode.json`; sign-in instructions and
+safe secret handling via environment variables are in `docs/agents/mcp.md`.
