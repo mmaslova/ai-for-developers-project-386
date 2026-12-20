@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/mmaslova/ai-for-developers-project-386/internal/api"
+	"github.com/mmaslova/ai-for-developers-project-386/internal/web"
 )
 
 func main() {
@@ -14,13 +15,19 @@ func main() {
 		port = "8080"
 	}
 
+	staticDir := os.Getenv("STATIC_DIR")
+	if staticDir == "" {
+		staticDir = "frontend/dist"
+	}
+
 	server := api.NewServer()
-	mux := http.NewServeMux()
-	h := api.HandlerFromMux(server, mux)
+	apiMux := http.NewServeMux()
+	h := api.HandlerFromMux(server, apiMux)
+	handler := web.NewHandler(h, staticDir)
 
 	addr := ":" + port
-	log.Printf("listening on %s", addr)
-	if err := http.ListenAndServe(addr, h); err != nil {
+	log.Printf("listening on %s (static dir: %s)", addr, staticDir)
+	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatal(err)
 	}
 }
