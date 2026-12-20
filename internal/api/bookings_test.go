@@ -387,4 +387,16 @@ func TestCreateBookingConcurrentRequestsOnlyOneSucceeds(t *testing.T) {
 	if created != 1 || conflicts != attempts-1 {
 		t.Fatalf("created = %d, conflicts = %d; want 1 and %d", created, conflicts, attempts-1)
 	}
+
+	listRec := doRequest(t, handler, http.MethodGet, "/owner/bookings", nil)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("owner bookings status = %d, want %d", listRec.Code, http.StatusOK)
+	}
+	var stored []api.OwnerBooking
+	if err := json.Unmarshal(listRec.Body.Bytes(), &stored); err != nil {
+		t.Fatalf("decode owner bookings: %v", err)
+	}
+	if len(stored) != 1 {
+		t.Fatalf("stored bookings = %d, want 1", len(stored))
+	}
 }

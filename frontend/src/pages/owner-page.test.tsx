@@ -146,6 +146,128 @@ describe("Страница владельца", () => {
     expect(screen.getByLabelText("Идентификатор")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("показывает полный список предстоящих записей из GET /owner/bookings", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(
+          jsonResponse([
+            {
+              id: "deep-dive",
+              name: "Глубокий разбор",
+              description: "Подробно разберём детали",
+              durationMinutes: 60,
+            },
+          ]),
+        );
+      }
+      if (url.endsWith("/api/owner/bookings")) {
+        return Promise.resolve(
+          jsonResponse([
+            {
+              id: "booking-1",
+              meetingTypeId: "deep-dive",
+              meetingTypeName: "Глубокий разбор",
+              durationMinutes: 60,
+              guestName: "Анна",
+              guestEmail: "anna@example.com",
+              startAt: "2026-03-11T10:00:00+03:00",
+              endAt: "2026-03-11T11:00:00+03:00",
+              createdAt: "2026-03-10T08:30:00+03:00",
+            },
+            {
+              id: "booking-2",
+              meetingTypeId: "deep-dive",
+              meetingTypeName: "Глубокий разбор",
+              durationMinutes: 60,
+              guestName: "Борис",
+              guestEmail: "boris@example.com",
+              startAt: "2026-03-12T14:00:00+03:00",
+              endAt: "2026-03-12T15:00:00+03:00",
+              createdAt: "2026-03-10T09:00:00+03:00",
+            },
+          ]),
+        );
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderOwnerPage();
+
+    expect(await screen.findByText("Гость: Анна (anna@example.com)")).toBeInTheDocument();
+    expect(screen.getByText("Гость: Борис (boris@example.com)")).toBeInTheDocument();
+    expect(screen.queryByText("Пока нет записей.")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Глубокий разбор")).toHaveLength(3);
+    expect(screen.getAllByText("60 мин").length).toBeGreaterThanOrEqual(2);
+
+    const starts = screen.getAllByText(/^Начало:/);
+    expect(starts[0]).toHaveTextContent("11 мар. 2026 г., 10:00");
+    expect(starts[1]).toHaveTextContent("12 мар. 2026 г., 14:00");
+    expect(screen.getAllByText(/^Окончание:/)[0]).toHaveTextContent("11 мар. 2026 г., 11:00");
+    expect(screen.getAllByText(/^Создана:/)[0]).toHaveTextContent("10 мар. 2026 г., 08:30");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/owner/bookings"),
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("показывает состояния загрузки, пустоты и ошибки списка записей", async () => {
+    let resolveBookings: (response: Response) => void = () => {};
+    const bookingsPromise = new Promise<Response>((resolve) => {
+      resolveBookings = resolve;
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse([]));
+      }
+      if (url.endsWith("/api/owner/bookings")) {
+        return bookingsPromise;
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderOwnerPage();
+    expect(screen.getByText("Загрузка записей...")).toBeInTheDocument();
+    resolveBookings(jsonResponse([]));
+
+    expect(await screen.findByText("Пока нет записей.")).toBeInTheDocument();
+    expect(screen.queryByText("Загрузка записей...")).not.toBeInTheDocument();
+  });
+
+  it("показывает ошибку загрузки записей, не скрывая список типов встреч", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse([]));
+      }
+      if (url.endsWith("/api/owner/bookings")) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "internal_error",
+                message: "Внутренняя ошибка сервера.",
+              },
+            },
+            500,
+          ),
+        );
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderOwnerPage();
+
+    expect(await screen.findByText("Внутренняя ошибка сервера.")).toBeInTheDocument();
+    expect(screen.getByText("Пока нет типов встреч.")).toBeInTheDocument();
+    expect(screen.queryByText("Пока нет записей.")).not.toBeInTheDocument();
+  });
+
   it("показывает ошибку дубликата id под полем id", async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

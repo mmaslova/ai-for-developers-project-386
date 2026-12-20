@@ -98,38 +98,3 @@ func TestCreateMeetingTypeThenListReturnsIt(t *testing.T) {
 		t.Fatalf("meeting types = %+v, want [%+v]", meetingTypes, want)
 	}
 }
-
-func TestUnimplementedOperationsReturnInternalErrorEnvelope(t *testing.T) {
-	handler := newHandler()
-	cases := []struct {
-		name   string
-		method string
-		path   string
-		body   []byte
-	}{
-		{name: "owner bookings", method: http.MethodGet, path: "/owner/bookings"},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := doRequest(t, handler, tc.method, tc.path, tc.body)
-			if rec.Code != http.StatusInternalServerError {
-				t.Fatalf("status = %d, want %d (body=%s)", rec.Code, http.StatusInternalServerError, rec.Body.String())
-			}
-			if got := rec.Header().Get("Content-Type"); got != "application/json" {
-				t.Fatalf("Content-Type = %q, want %q", got, "application/json")
-			}
-
-			var envelope api.ErrorResponse
-			if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
-				t.Fatalf("decode error response: %v (body=%s)", err, rec.Body.String())
-			}
-			if envelope.Error.Code != api.InternalError {
-				t.Fatalf("error.code = %q, want %q", envelope.Error.Code, api.InternalError)
-			}
-			if envelope.Error.Message == "" {
-				t.Fatalf("error.message is empty: %s", rec.Body.String())
-			}
-		})
-	}
-}

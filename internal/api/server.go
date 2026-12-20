@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -60,10 +61,6 @@ func writeError(w http.ResponseWriter, status int, code ErrorCode, message strin
 		detail.FieldErrors = &fieldErrors
 	}
 	writeJSON(w, status, ErrorResponse{Error: detail})
-}
-
-func writeInternalError(w http.ResponseWriter) {
-	writeError(w, http.StatusInternalServerError, InternalError, "Внутренняя ошибка сервера.", nil)
 }
 
 func readJSON(r *http.Request, dst any) error {
@@ -302,5 +299,34 @@ func (s *Server) CreateBooking(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ListOwnerBookings(w http.ResponseWriter, _ *http.Request) {
-	writeInternalError(w)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := s.now()
+	upcoming := make([]domain.Booking, 0)
+	for _, booking := range s.bookings {
+		if booking.EndAt.After(now) {
+			upcoming = append(upcoming, booking)
+		}
+	}
+	sort.SliceStable(upcoming, func(i, j int) bool {
+		return upcoming[i].StartAt.Before(upcoming[j].StartAt)
+	})
+
+	out := make([]OwnerBooking, len(upcoming))
+	for i, booking := range upcoming {
+		meetingType, _ := s.findMeetingType(booking.MeetingTypeID)
+		out[i] = OwnerBooking{
+			Id:              booking.ID,
+			MeetingTypeId:   booking.MeetingTypeID,
+			MeetingTypeName: meetingType.Name,
+			DurationMinutes: int32(meetingType.DurationMinutes),
+			GuestName:       booking.GuestName,
+			GuestEmail:      booking.GuestEmail,
+			StartAt:         domain.ToMoscow(booking.StartAt),
+			EndAt:           domain.ToMoscow(booking.EndAt),
+			CreatedAt:       domain.ToMoscow(booking.CreatedAt),
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
