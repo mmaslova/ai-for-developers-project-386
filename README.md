@@ -94,6 +94,14 @@ Vite проксирует `/api` на `http://localhost:8080` и убирает 
 5. **Запись появляется у владельца.** Владелец видит новую бронь в общем списке предстоящих встреч всех типов
    (с типом встречи, временем и данными гостя).
 
+### Релизы
+
+Релизы готовятся автоматически через `release-please` (`.github/workflows/release-please.yml`,
+`release-please-config.json`, `.release-please-manifest.json`) по Conventional Commits при пуше в `main`.
+Workflow создаёт release PR с обновлённой версией и `CHANGELOG.md`; после его merge создаётся GitHub Release.
+Чтобы workflow мог открывать PR, в настройках репозитория должно быть разрешено создание PR через
+`GITHUB_TOKEN` (Settings → Actions → General → Workflow permissions).
+
 ### Ограничения
 
 - Данные хранятся в памяти процесса: перезапуск приложения сбрасывает записи.
