@@ -40,6 +40,15 @@ description = "Build the generated TypeScript API SDK for the frontend"
 depends = ["contract:check"]
 run = "npm --prefix frontend run build:sdk"
 
+[tasks."e2e:install"]
+description = "Install Playwright Chromium browser"
+run = "npm --prefix frontend run e2e:install"
+
+[tasks.e2e]
+description = "Run Playwright end-to-end booking scenario"
+depends = ["frontend-build-sdk"]
+run = "npm --prefix frontend run e2e"
+
 [tasks.fmt-go]
 description = "Format Go code"
 run = "gofmt -w ./cmd ./internal"
@@ -164,6 +173,7 @@ depends = [
   "check-frontend-types",
   "check-frontend-build",
   "check-frontend-test",
+  "e2e",
   "check-smoke",
   "check-openapi",
   "check-secrets",

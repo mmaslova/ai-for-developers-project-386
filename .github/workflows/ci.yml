@@ -28,5 +28,8 @@ jobs:
       - name: Install contract toolchain dependencies
         run: mise run contract:install
 
+      - name: Install Playwright browser
+        run: npm --prefix frontend exec playwright install --with-deps chromium
+
       - name: Run quality gates
         run: mise run check

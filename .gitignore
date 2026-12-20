@@ -8,3 +8,5 @@
 # Tooling
 .mise/
 
+test-results
+playwright-report
