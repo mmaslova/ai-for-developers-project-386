@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import type { Booking, MeetingType } from "@/types";
+import type { MeetingType, OwnerBooking } from "@/types";
 
 const emptyForm = {
+  id: "",
   name: "",
   description: "",
   durationMinutes: "30",
@@ -27,7 +28,7 @@ function formatDateTime(value: string) {
 
 export function OwnerPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<OwnerBooking[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -37,7 +38,10 @@ export function OwnerPage() {
     setLoading(true);
     setError(null);
     try {
-      const [types, upcoming] = await Promise.all([api.listMeetingTypes(), api.listBookings()]);
+      const [types, upcoming] = await Promise.all([
+        api.listMeetingTypes(),
+        api.listOwnerBookings(),
+      ]);
       setMeetingTypes(types);
       setBookings(upcoming);
     } catch (err) {
@@ -51,7 +55,10 @@ export function OwnerPage() {
     let cancelled = false;
     async function load() {
       try {
-        const [types, upcoming] = await Promise.all([api.listMeetingTypes(), api.listBookings()]);
+        const [types, upcoming] = await Promise.all([
+          api.listMeetingTypes(),
+          api.listOwnerBookings(),
+        ]);
         if (cancelled) return;
         setMeetingTypes(types);
         setBookings(upcoming);
@@ -74,6 +81,7 @@ export function OwnerPage() {
     setError(null);
     try {
       await api.createMeetingType({
+        id: form.id.trim(),
         name: form.name.trim(),
         description: form.description.trim(),
         durationMinutes: Number(form.durationMinutes),
@@ -86,8 +94,6 @@ export function OwnerPage() {
       setSubmitting(false);
     }
   }
-
-  const meetingTypeById = new Map(meetingTypes.map((mt) => [mt.id, mt]));
 
   return (
     <PageContainer className="space-y-6">
@@ -118,6 +124,16 @@ export function OwnerPage() {
           </CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={handleCreateMeetingType}>
+              <div className="space-y-2">
+                <Label htmlFor="id">Идентификатор</Label>
+                <Input
+                  id="id"
+                  value={form.id}
+                  onChange={(e) => setForm((prev) => ({ ...prev, id: e.target.value }))}
+                  placeholder="intro-call"
+                  required
+                />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="name">Название</Label>
                 <Input
@@ -200,24 +216,19 @@ export function OwnerPage() {
                 <p className="text-sm text-muted-foreground">Пока нет записей.</p>
               ) : (
                 <div className="space-y-3">
-                  {bookings.map((booking) => {
-                    const meetingType = meetingTypeById.get(booking.meetingTypeId);
-                    return (
-                      <div key={booking.id} className="rounded-lg border p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="font-medium">
-                            {meetingType?.name ?? "Тип встречи не найден"}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {formatDateTime(booking.startAt)} — {formatDateTime(booking.endAt)}
-                          </div>
+                  {bookings.map((booking) => (
+                    <div key={booking.id} className="rounded-lg border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-medium">{booking.meetingTypeName}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {formatDateTime(booking.startAt)} — {formatDateTime(booking.endAt)}
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Гость: {booking.guestName}
-                        </p>
                       </div>
-                    );
-                  })}
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Гость: {booking.guestName} ({booking.guestEmail})
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardContent>

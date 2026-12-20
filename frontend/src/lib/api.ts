@@ -1,46 +1,69 @@
-import type {
-  Booking,
-  CreateBookingRequest,
-  CreateMeetingTypeRequest,
-  Health,
-  MeetingType,
-} from "@/types";
+import {
+  BookingCalendarClient,
+  type Booking,
+  type CreateBookingRequest,
+  type CreateMeetingTypeRequest,
+  type ErrorDetail,
+  type ErrorResponse,
+  type Health,
+  type MeetingType,
+  type OwnerBooking,
+  type SlotAvailability,
+} from "@calendar/api-sdk";
 
-const API_BASE = "/api";
+import { createFetchHttpClient } from "./fetch-http-client";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-    ...init,
-  });
+export class ApiError extends Error {
+  readonly code: string;
+  readonly fieldErrors?: Record<string, string>;
 
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Request failed: ${response.status}`);
+  constructor(detail: ErrorDetail) {
+    super(detail.message);
+    this.name = "ApiError";
+    this.code = detail.code;
+    this.fieldErrors = detail.fieldErrors;
   }
+}
 
-  return (await response.json()) as T;
+function isErrorResponse(value: unknown): value is ErrorResponse {
+  if (typeof value !== "object" || value === null || !("error" in value)) {
+    return false;
+  }
+  const error = (value as { error?: unknown }).error;
+  return typeof error === "object" && error !== null && "code" in error && "message" in error;
+}
+
+function unwrap<T>(result: T | ErrorResponse): T {
+  if (isErrorResponse(result)) {
+    throw new ApiError(result.error);
+  }
+  return result;
+}
+
+function createClient() {
+  const endpoint = new URL("/api", window.location.origin).toString();
+  return new BookingCalendarClient(endpoint, {
+    allowInsecureConnection: window.location.protocol === "http:",
+    httpClient: createFetchHttpClient(),
+    retryOptions: { maxRetries: 0 },
+  });
 }
 
 export const api = {
-  getHealth: () => request<Health>("/health"),
+  getHealth: (): Promise<Health> => createClient().getHealth(),
 
-  listMeetingTypes: () => request<MeetingType[]>("/meeting-types"),
+  listMeetingTypes: async (): Promise<MeetingType[]> =>
+    unwrap(await createClient().meetingTypesClient.listMeetingTypes()),
 
-  createMeetingType: (payload: CreateMeetingTypeRequest) =>
-    request<MeetingType>("/meeting-types", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
+  createMeetingType: async (payload: CreateMeetingTypeRequest): Promise<MeetingType> =>
+    unwrap(await createClient().meetingTypesClient.createMeetingType(payload)),
 
-  listBookings: () => request<Booking[]>("/bookings"),
+  getMeetingTypeSlots: async (meetingTypeId: string): Promise<SlotAvailability> =>
+    unwrap(await createClient().meetingTypesClient.getMeetingTypeSlots(meetingTypeId)),
 
-  createBooking: (payload: CreateBookingRequest) =>
-    request<Booking>("/bookings", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
+  createBooking: async (payload: CreateBookingRequest): Promise<Booking> =>
+    unwrap(await createClient().bookingsClient.createBooking(payload)),
+
+  listOwnerBookings: async (): Promise<OwnerBooking[]> =>
+    unwrap(await createClient().ownerBookingsClient.listOwnerBookings()),
 };

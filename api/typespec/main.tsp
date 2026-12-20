@@ -87,7 +87,9 @@ model Booking {
 }
 
 @doc("Owner-facing booking list item: full booking fields plus flat meeting type fields.")
-model OwnerBooking extends Booking {
+model OwnerBooking {
+  ...Booking;
+
   @doc("Name of the related meeting type.")
   meetingTypeName: string;
 

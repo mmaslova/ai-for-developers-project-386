@@ -9,26 +9,39 @@
 
 ## Generated code and protected files
 
-- `internal/api/gen.go` is generated from `api/openapi.yaml` via `go generate ./internal/api/...` using `internal/api/cfg.yaml`
-  (`oapi-codegen` std-http-server + models). Never edit `gen.go` by hand.
+- `api/typespec/main.tsp` is the source of truth for the API contract. `api/openapi.yaml` and
+  `frontend/api-sdk/` (generated TypeScript SDK: `src/`, `package.json`, `tsconfig.json`) are produced from it by
+  `mise run contract:generate` (`npm --prefix api/typespec run compile` using the `@typespec/openapi3` and
+  `@typespec/http-client-js` emitters). `frontend/api-sdk/dist` is a build artifact created by
+  `npm --prefix frontend run build:sdk`; it is ignored by git.
+- `internal/api/gen.go` is generated from `api/openapi.yaml` by the same `mise run contract:generate` task via
+  `go generate ./internal/api/...` using `internal/api/cfg.yaml` (`oapi-codegen` v2.4.1, std-http-server + models).
+- Never edit `api/openapi.yaml`, `frontend/api-sdk/`, or `internal/api/gen.go` by hand. Change `api/typespec/main.tsp`,
+  run `mise run contract:generate`, and commit all generated artifacts. `mise run contract:check` (part of
+  `mise run check`) verifies generated artifacts are current; `mise run contract:install` installs TypeSpec deps.
 - `.github/workflows/hexlet-check.yml` is service-owned: do not edit, delete, or rename it (and do not rename the repository).
 
 ## Architecture
 
 - Backend: Go `net/http` service in `cmd/server` and `internal/api`. `cmd/server/main.go` wires `api.NewServer()` into
   `api.HandlerFromMux`; `internal/api/server.go` implements the generated `api.ServerInterface` and keeps meeting
-  types/bookings in memory behind a mutex (restart resets data).
+  types/bookings in memory behind a mutex (restart resets data). `GET /meeting-types` and minimal
+  `POST /meeting-types` are implemented; operations not implemented yet (`GET /meeting-types/{id}/slots`,
+  `POST /bookings`, `GET /owner/bookings`) return the uniform `{"error":{"code":"internal_error",...}}` envelope with
+  HTTP 500.
 - Frontend: `frontend/` uses Vite + React 19 + TypeScript (`strict`) + React Router + Tailwind CSS 4 + shadcn-style UI.
   The `@` alias points to `frontend/src`.
-- `frontend/src/lib/api.ts` calls `/api/...`; the Vite dev server proxies `/api` to `http://localhost:8080` and strips
-  the prefix (`frontend/vite.config.ts`).
+- `frontend/src/lib/api.ts` wraps the generated `@calendar/api-sdk` client and calls `/api/...`; the Vite dev server
+  proxies `/api` to `http://localhost:8080` and strips the prefix (`frontend/vite.config.ts`). `/book` renders meeting
+  types from `GET /meeting-types` via the generated SDK.
 - UI routes: `/`, `/owner`, `/book`, `/bookings` (placeholder page for upcoming bookings).
 
 ## Run locally
 
 - Backend: `go run ./cmd/server` (listens on `:8080`, override with `PORT`); check `curl http://localhost:8080/health`.
-- Frontend: `npm --prefix frontend ci`, then `npm --prefix frontend run dev`.
-- Codegen: `go generate ./internal/api/...` (uses pinned `oapi-codegen` v2.4.1).
+- Frontend: `mise run frontend-install` (runs `npm --prefix frontend ci` and builds the generated SDK), then
+  `npm --prefix frontend run dev`.
+- Contract: `mise run contract:install`, then `mise run contract:generate`; verify drift with `mise run contract:check`.
 
 ## Domain constraints
 

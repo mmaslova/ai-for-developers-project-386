@@ -25,5 +25,8 @@ jobs:
       - name: Install frontend dependencies
         run: mise run frontend-install
 
+      - name: Install contract toolchain dependencies
+        run: mise run contract:install
+
       - name: Run quality gates
         run: mise run check

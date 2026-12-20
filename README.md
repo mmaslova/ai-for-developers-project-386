@@ -11,7 +11,10 @@
 
 - Go
 - `net/http` (стандартная библиотека)
+- TypeSpec (`api/typespec/main.tsp`) — источник контракта API
+- `@typespec/openapi3` и `@typespec/http-client-js` — генерация OpenAPI и TypeScript SDK
 - `oapi-codegen` (генерация HTTP-сервера и моделей из OpenAPI)
+- React + TypeScript + Vite + Tailwind CSS (frontend)
 
 ## Установка
 
@@ -21,7 +24,12 @@
 git clone https://github.com/mmaslova/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 go mod download
+mise run frontend-install
+mise run contract:install
 ```
+
+`mise run frontend-install` устанавливает зависимости frontend и собирает сгенерированный TypeScript SDK.
+`mise run contract:install` устанавливает зависимости TypeSpec-компилятора.
 
 ## Использование
 
@@ -39,13 +47,37 @@ go run ./cmd/server
 curl http://localhost:8080/health
 ```
 
-API-спецификация: `api/openapi.yaml`. Сгенерированный код: `internal/api/gen.go`.
+### Контракт API и генерация
 
-Перегенерация кода из OpenAPI:
+Контракт API описан в `api/typespec/main.tsp`. Вся цепочка генерируется одной командой:
 
 ```bash
-go generate ./internal/api/...
+mise run contract:generate
 ```
+
+Она выполняет `npm --prefix api/typespec run compile` (TypeSpec → OpenAPI и TypeScript SDK)
+и `go generate ./internal/api/...` (OpenAPI → Go-типы и серверный интерфейс).
+
+Сгенерированные файлы коммитятся в репозиторий и не редактируются вручную:
+
+- `api/openapi.yaml` — OpenAPI-спецификация;
+- `frontend/api-sdk/` — TypeScript SDK (`src/`, `package.json`, `tsconfig.json`), который компилируется
+  в `frontend/api-sdk/dist` командой `npm --prefix frontend run build:sdk`;
+- `internal/api/gen.go` — Go-интерфейс сервера и модели.
+
+`mise run contract:check` (входит в `mise run check`) перегенерирует артефакты и проверяет, что они
+совпадают с закоммиченными. `mise run contract:install` устанавливает зависимости TypeSpec.
+
+### Запуск frontend
+
+```bash
+mise run frontend-install
+npm --prefix frontend run dev
+```
+
+Vite проксирует `/api` на `http://localhost:8080` и убирает префикс `/api`. Страница `/book`
+загружает типы встреч через сгенерированный SDK (`GET /api/meeting-types` → backend `GET /meeting-types`).
+Сборка SDK после изменения контракта: `npm --prefix frontend run build:sdk`.
 
 ### Короткий сценарий: от создания типа встречи до появления записи в списке владельца
 

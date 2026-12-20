@@ -9,43 +9,208 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// Booking defines model for Booking.
+// Defines values for ErrorCode.
+const (
+	InternalError       ErrorCode = "internal_error"
+	MeetingTypeExists   ErrorCode = "meeting_type_exists"
+	MeetingTypeNotFound ErrorCode = "meeting_type_not_found"
+	SlotConflict        ErrorCode = "slot_conflict"
+	ValidationError     ErrorCode = "validation_error"
+)
+
+// Defines values for HealthStatus.
+const (
+	Ok HealthStatus = "ok"
+)
+
+// Defines values for SlotAvailabilityTimezone.
+const (
+	EuropeMoscow SlotAvailabilityTimezone = "Europe/Moscow"
+)
+
+// Defines values for SlotStatus.
+const (
+	Available SlotStatus = "available"
+	Booked    SlotStatus = "booked"
+)
+
+// Booking Stored booking with guest data.
 type Booking struct {
-	EndAt         time.Time `json:"endAt"`
-	GuestName     string    `json:"guestName"`
-	Id            string    `json:"id"`
-	MeetingTypeId string    `json:"meetingTypeId"`
-	StartAt       time.Time `json:"startAt"`
+	// CreatedAt Set by the server when the booking is created.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// EndAt Computed by the server as startAt + durationMinutes of the meeting type.
+	EndAt time.Time `json:"endAt"`
+
+	// GuestEmail Guest email after trim; local part, '@' and domain with a dot; max 254 chars; case is preserved.
+	GuestEmail string `json:"guestEmail"`
+
+	// GuestName Guest name after trim.
+	GuestName string `json:"guestName"`
+
+	// Id Server-generated unique booking identifier.
+	Id string `json:"id"`
+
+	// MeetingTypeId Identifier of the booked meeting type.
+	MeetingTypeId string `json:"meetingTypeId"`
+
+	// StartAt Moscow time with +03:00 offset. Client may send any RFC3339 offset.
+	StartAt time.Time `json:"startAt"`
 }
 
-// CreateBookingRequest defines model for CreateBookingRequest.
+// CreateBookingRequest Request to create a booking.
 type CreateBookingRequest struct {
-	GuestName     string    `json:"guestName"`
-	MeetingTypeId string    `json:"meetingTypeId"`
-	StartAt       time.Time `json:"startAt"`
+	// GuestEmail Guest email; required after trim, local part, '@' and domain with a dot; max 254 chars.
+	GuestEmail string `json:"guestEmail"`
+
+	// GuestName Guest name; required after trim, 1–100 chars.
+	GuestName string `json:"guestName"`
+
+	// MeetingTypeId Identifier of an existing meeting type.
+	MeetingTypeId string `json:"meetingTypeId"`
+
+	// StartAt Start in RFC3339 with any offset; must be on the 30-minute grid from 09:00 Moscow, fit working hours 09:00–18:00, fall into the current 14-day booking window and be strictly in the future.
+	StartAt time.Time `json:"startAt"`
 }
 
-// CreateMeetingTypeRequest defines model for CreateMeetingTypeRequest.
+// CreateMeetingTypeRequest Request to create a meeting type.
 type CreateMeetingTypeRequest struct {
-	Description     string `json:"description"`
-	DurationMinutes int    `json:"durationMinutes"`
-	Name            string `json:"name"`
+	// Description Meeting type description; required after trim, 1–1000 chars.
+	Description string `json:"description"`
+
+	// DurationMinutes Slot duration in minutes; integer 1–540 inclusive, no requirement to be a multiple of 30.
+	DurationMinutes int32 `json:"durationMinutes"`
+
+	// Id Stable owner-defined identifier: 1–64 chars, Latin letters, digits, '-' or '_', starting with a letter or digit.
+	Id string `json:"id"`
+
+	// Name Meeting type name; required after trim, 1–100 chars.
+	Name string `json:"name"`
 }
 
-// Health defines model for Health.
+// DaySlots Slots for one day of the booking window.
+type DaySlots struct {
+	// Date Calendar date in YYYY-MM-DD format.
+	Date openapi_types.Date `json:"date"`
+
+	// Slots Candidate slots for this day in chronological order; empty if none fit.
+	Slots []Slot `json:"slots"`
+}
+
+// ErrorCode Machine-readable API error codes.
+type ErrorCode string
+
+// ErrorDetail Uniform error payload used by all endpoints except /health.
+type ErrorDetail struct {
+	// Code Stable machine-readable error code.
+	Code ErrorCode `json:"code"`
+
+	// FieldErrors Optional field errors keyed by request field name.
+	FieldErrors *map[string]string `json:"fieldErrors,omitempty"`
+
+	// Message Human-readable Russian message for the user.
+	Message string `json:"message"`
+}
+
+// ErrorResponse Uniform JSON error envelope.
+type ErrorResponse struct {
+	// Error Uniform error payload used by all endpoints except /health.
+	Error ErrorDetail `json:"error"`
+}
+
+// Health Health check response.
 type Health struct {
-	Status string `json:"status"`
+	Status HealthStatus `json:"status"`
 }
 
-// MeetingType defines model for MeetingType.
+// HealthStatus defines model for Health.Status.
+type HealthStatus string
+
+// MeetingType A published meeting type.
 type MeetingType struct {
-	Description     string `json:"description"`
-	DurationMinutes int    `json:"durationMinutes"`
-	Id              string `json:"id"`
-	Name            string `json:"name"`
+	// Description Meeting type description after trim.
+	Description string `json:"description"`
+
+	// DurationMinutes Slot duration in minutes; 1–540 inclusive, no requirement to be a multiple of 30.
+	DurationMinutes int32 `json:"durationMinutes"`
+
+	// Id Stable owner-defined identifier: 1–64 chars, Latin letters, digits, '-' or '_', starting with a letter or digit.
+	Id string `json:"id"`
+
+	// Name Meeting type name after trim.
+	Name string `json:"name"`
 }
+
+// OwnerBooking Owner-facing booking list item: full booking fields plus flat meeting type fields.
+type OwnerBooking struct {
+	// CreatedAt Set by the server when the booking is created.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DurationMinutes Duration of the related meeting type in minutes.
+	DurationMinutes int32 `json:"durationMinutes"`
+
+	// EndAt Computed by the server as startAt + durationMinutes of the meeting type.
+	EndAt time.Time `json:"endAt"`
+
+	// GuestEmail Guest email after trim; local part, '@' and domain with a dot; max 254 chars; case is preserved.
+	GuestEmail string `json:"guestEmail"`
+
+	// GuestName Guest name after trim.
+	GuestName string `json:"guestName"`
+
+	// Id Server-generated unique booking identifier.
+	Id string `json:"id"`
+
+	// MeetingTypeId Identifier of the booked meeting type.
+	MeetingTypeId string `json:"meetingTypeId"`
+
+	// MeetingTypeName Name of the related meeting type.
+	MeetingTypeName string `json:"meetingTypeName"`
+
+	// StartAt Moscow time with +03:00 offset. Client may send any RFC3339 offset.
+	StartAt time.Time `json:"startAt"`
+}
+
+// Slot A candidate slot for a meeting type.
+type Slot struct {
+	// EndAt End computed as startAt + durationMinutes, in RFC3339 with Moscow offset +03:00.
+	EndAt time.Time `json:"endAt"`
+
+	// StartAt Start in RFC3339 with Moscow offset +03:00.
+	StartAt time.Time `json:"startAt"`
+
+	// Status Availability status computed by the server.
+	Status SlotStatus `json:"status"`
+}
+
+// SlotAvailability Slot availability for a meeting type over the current 14-day booking window.
+type SlotAvailability struct {
+	// Days 14 days in chronological order, including weekends and holidays.
+	Days []DaySlots `json:"days"`
+
+	// MeetingTypeId Identifier of the requested meeting type.
+	MeetingTypeId string `json:"meetingTypeId"`
+
+	// Timezone Timezone used for the booking window and slot times.
+	Timezone SlotAvailabilityTimezone `json:"timezone"`
+
+	// WindowEnd Last day of the 14-day booking window in YYYY-MM-DD format.
+	WindowEnd openapi_types.Date `json:"windowEnd"`
+
+	// WindowStart First day of the 14-day booking window in YYYY-MM-DD format.
+	WindowStart openapi_types.Date `json:"windowStart"`
+}
+
+// SlotAvailabilityTimezone Timezone used for the booking window and slot times.
+type SlotAvailabilityTimezone string
+
+// SlotStatus Slot availability status.
+type SlotStatus string
 
 // CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
 type CreateBookingJSONRequestBody = CreateBookingRequest
@@ -55,21 +220,24 @@ type CreateMeetingTypeJSONRequestBody = CreateMeetingTypeRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// List upcoming bookings
-	// (GET /bookings)
-	ListBookings(w http.ResponseWriter, r *http.Request)
-	// Create a booking
+
 	// (POST /bookings)
 	CreateBooking(w http.ResponseWriter, r *http.Request)
-	// Health check
+
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
-	// List meeting types
+
 	// (GET /meeting-types)
 	ListMeetingTypes(w http.ResponseWriter, r *http.Request)
-	// Create a meeting type
+
 	// (POST /meeting-types)
 	CreateMeetingType(w http.ResponseWriter, r *http.Request)
+
+	// (GET /meeting-types/{meetingTypeId}/slots)
+	GetMeetingTypeSlots(w http.ResponseWriter, r *http.Request, meetingTypeId string)
+
+	// (GET /owner/bookings)
+	ListOwnerBookings(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -80,20 +248,6 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
-
-// ListBookings operation middleware
-func (siw *ServerInterfaceWrapper) ListBookings(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBookings(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
 
 // CreateBooking operation middleware
 func (siw *ServerInterfaceWrapper) CreateBooking(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +296,45 @@ func (siw *ServerInterfaceWrapper) CreateMeetingType(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateMeetingType(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMeetingTypeSlots operation middleware
+func (siw *ServerInterfaceWrapper) GetMeetingTypeSlots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "meetingTypeId" -------------
+	var meetingTypeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "meetingTypeId", r.PathValue("meetingTypeId"), &meetingTypeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meetingTypeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMeetingTypeSlots(w, r, meetingTypeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOwnerBookings operation middleware
+func (siw *ServerInterfaceWrapper) ListOwnerBookings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOwnerBookings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -271,11 +464,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc("GET "+options.BaseURL+"/bookings", wrapper.ListBookings)
 	m.HandleFunc("POST "+options.BaseURL+"/bookings", wrapper.CreateBooking)
 	m.HandleFunc("GET "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc("GET "+options.BaseURL+"/meeting-types", wrapper.ListMeetingTypes)
 	m.HandleFunc("POST "+options.BaseURL+"/meeting-types", wrapper.CreateMeetingType)
+	m.HandleFunc("GET "+options.BaseURL+"/meeting-types/{meetingTypeId}/slots", wrapper.GetMeetingTypeSlots)
+	m.HandleFunc("GET "+options.BaseURL+"/owner/bookings", wrapper.ListOwnerBookings)
 
 	return m
 }
