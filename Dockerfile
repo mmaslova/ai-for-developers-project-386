@@ -19,6 +19,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/serve
 FROM alpine:3.22
 RUN addgroup -S app && adduser -S -G app -H app && apk add --no-cache ca-certificates
 WORKDIR /app
+LABEL org.opencontainers.image.source="https://github.com/mmaslova/ai-for-developers-project-386"
+LABEL org.opencontainers.image.title="Call Booking Calendar"
 COPY --from=backend /out/server /app/server
 COPY --from=frontend /src/frontend/dist /app/static
 ENV PORT=8080
