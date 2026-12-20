@@ -72,10 +72,10 @@ func TestSlotsWindowAndGrid(t *testing.T) {
 	if availability.Timezone != api.EuropeMoscow {
 		t.Fatalf("timezone = %q, want %q", availability.Timezone, api.EuropeMoscow)
 	}
-	if got := availability.WindowStart.Time.Format("2006-01-02"); got != "2026-03-10" {
+	if got := availability.WindowStart.Format("2006-01-02"); got != "2026-03-10" {
 		t.Fatalf("windowStart = %q, want 2026-03-10", got)
 	}
-	if got := availability.WindowEnd.Time.Format("2006-01-02"); got != "2026-03-23" {
+	if got := availability.WindowEnd.Format("2006-01-02"); got != "2026-03-23" {
 		t.Fatalf("windowEnd = %q, want 2026-03-23", got)
 	}
 	if len(availability.Days) != 14 {
@@ -83,7 +83,7 @@ func TestSlotsWindowAndGrid(t *testing.T) {
 	}
 	for i, day := range availability.Days {
 		wantDate := time.Date(2026, 3, 10+i, 0, 0, 0, 0, msk).Format("2006-01-02")
-		if got := day.Date.Time.Format("2006-01-02"); got != wantDate {
+		if got := day.Date.Format("2006-01-02"); got != wantDate {
 			t.Fatalf("day[%d].date = %q, want %q", i, got, wantDate)
 		}
 		for _, slot := range day.Slots {
@@ -123,10 +123,10 @@ func TestSlotsWindowAndGrid(t *testing.T) {
 		t.Fatalf("last future slot = %q, want 17:30", got)
 	}
 	// Saturday 2026-03-14 and Sunday 2026-03-15 are included with slots.
-	if len(availability.Days[4].Slots) == 0 || availability.Days[4].Date.Time.Weekday() != time.Saturday {
+	if len(availability.Days[4].Slots) == 0 || availability.Days[4].Date.Weekday() != time.Saturday {
 		t.Fatalf("Saturday should have slots: %+v", availability.Days[4])
 	}
-	if len(availability.Days[5].Slots) == 0 || availability.Days[5].Date.Time.Weekday() != time.Sunday {
+	if len(availability.Days[5].Slots) == 0 || availability.Days[5].Date.Weekday() != time.Sunday {
 		t.Fatalf("Sunday should have slots: %+v", availability.Days[5])
 	}
 }
@@ -200,10 +200,10 @@ func TestSlotsTodayStrictlyFutureAndMidnightShift(t *testing.T) {
 		handler := newHandlerWithClock(now)
 		createTypeForSlots(t, handler, "intro", 30)
 		availability, _ := getSlots(t, handler, "intro")
-		if got := availability.WindowStart.Time.Format("2006-01-02"); got != "2026-03-11" {
+		if got := availability.WindowStart.Format("2006-01-02"); got != "2026-03-11" {
 			t.Fatalf("windowStart = %q, want 2026-03-11", got)
 		}
-		if got := availability.WindowEnd.Time.Format("2006-01-02"); got != "2026-03-24" {
+		if got := availability.WindowEnd.Format("2006-01-02"); got != "2026-03-24" {
 			t.Fatalf("windowEnd = %q, want 2026-03-24", got)
 		}
 		if got := availability.Days[0].Slots[0].StartAt.Format(time.RFC3339); got != "2026-03-11T09:00:00+03:00" {
