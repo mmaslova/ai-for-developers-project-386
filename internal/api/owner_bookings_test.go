@@ -13,11 +13,7 @@ import (
 
 func createMeetingTypeNamed(t *testing.T, handler http.Handler, id, name string, duration int) {
 	t.Helper()
-	rec := doRequest(t, handler, http.MethodPost, "/meeting-types",
-		createMeetingTypeBody(id, name, "Описание", duration))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create meeting type %q: status = %d, want %d (body=%s)", id, rec.Code, http.StatusCreated, rec.Body.String())
-	}
+	createMeetingTypeForTest(t, handler, id, name, "Описание", duration)
 }
 
 func createBookingOK(t *testing.T, handler http.Handler, meetingTypeID, guestName, guestEmail, startAt string) api.Booking {
@@ -68,7 +64,7 @@ func TestOwnerBookingsEmptyArray(t *testing.T) {
 
 func TestOwnerBookingsFiltersSortsAndIncludesFlatFields(t *testing.T) {
 	current := time.Date(2026, 3, 10, 10, 0, 0, 0, msk)
-	handler := api.HandlerFromMux(api.NewServer(api.WithClock(func() time.Time { return current })), http.NewServeMux())
+	handler := newHandlerWithClockFunc(func() time.Time { return current })
 
 	createMeetingTypeNamed(t, handler, "intro", "Знакомство", 30)
 	createMeetingTypeNamed(t, handler, "deep", "Глубокий разбор", 60)

@@ -5,6 +5,15 @@ import "time"
 // MoscowLocation is the fixed Europe/Moscow offset (UTC+3, no DST).
 var MoscowLocation = time.FixedZone("Europe/Moscow", 3*60*60)
 
+// ValidationError is a user-facing validation failure for a request field.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string {
+	return e.Message
+}
+
 // DaySlots contains candidate slots for one day of the booking window.
 type DaySlots struct {
 	Date  time.Time
@@ -37,6 +46,12 @@ func IntervalsOverlap(aStart, aEnd, bStart, bEnd time.Time) bool {
 	return aStart.Before(bEnd) && bStart.Before(aEnd)
 }
 
+func workingHoursOn(date time.Time) (time.Time, time.Time) {
+	start := time.Date(date.Year(), date.Month(), date.Day(), WorkingStartHour, 0, 0, 0, MoscowLocation)
+	end := time.Date(date.Year(), date.Month(), date.Day(), WorkingEndHour, 0, 0, 0, MoscowLocation)
+	return start, end
+}
+
 // Availability computes slot candidates and their statuses for a meeting type.
 func Availability(now time.Time, mt MeetingType, bookings []Booking) []DaySlots {
 	localNow := ToMoscow(now)
@@ -45,8 +60,7 @@ func Availability(now time.Time, mt MeetingType, bookings []Booking) []DaySlots 
 
 	days := make([]DaySlots, 0, len(dates))
 	for dayIndex, date := range dates {
-		workStart := time.Date(date.Year(), date.Month(), date.Day(), WorkingStartHour, 0, 0, 0, MoscowLocation)
-		workEnd := time.Date(date.Year(), date.Month(), date.Day(), WorkingEndHour, 0, 0, 0, MoscowLocation)
+		workStart, workEnd := workingHoursOn(date)
 
 		slots := make([]Slot, 0)
 		for start := workStart; !start.Add(duration).After(workEnd); start = start.Add(SlotStepMinutes * time.Minute) {
@@ -73,8 +87,8 @@ func Availability(now time.Time, mt MeetingType, bookings []Booking) []DaySlots 
 }
 
 // ValidateBookingStart validates a booking start moment against the booking window,
-// working hours, 30-minute start grid, and future time. It returns an empty string when valid.
-func ValidateBookingStart(now time.Time, startAt time.Time, durationMinutes int) string {
+// working hours, 30-minute start grid, and future time.
+func ValidateBookingStart(now time.Time, startAt time.Time, durationMinutes int) error {
 	local := ToMoscow(startAt)
 	localNow := ToMoscow(now)
 	today := StartOfDay(localNow)
@@ -82,22 +96,21 @@ func ValidateBookingStart(now time.Time, startAt time.Time, durationMinutes int)
 	windowEnd := time.Date(today.Year(), today.Month(), today.Day()+BookingWindowDays-1, 0, 0, 0, 0, MoscowLocation)
 
 	if startDate.Before(today) || startDate.After(windowEnd) {
-		return "Время старта вне окна записи (14 дней)."
+		return &ValidationError{Message: "Время старта вне окна записи (14 дней)."}
 	}
 	if !startAt.After(now) {
-		return "Время старта должно быть в будущем."
+		return &ValidationError{Message: "Время старта должно быть в будущем."}
 	}
 
-	workStart := time.Date(local.Year(), local.Month(), local.Day(), WorkingStartHour, 0, 0, 0, MoscowLocation)
-	workEnd := time.Date(local.Year(), local.Month(), local.Day(), WorkingEndHour, 0, 0, 0, MoscowLocation)
+	workStart, workEnd := workingHoursOn(local)
 	endAt := local.Add(time.Duration(durationMinutes) * time.Minute)
 	if local.Before(workStart) || endAt.After(workEnd) {
-		return "Слот должен полностью помещаться в рабочие часы 09:00–18:00."
+		return &ValidationError{Message: "Слот должен полностью помещаться в рабочие часы 09:00–18:00."}
 	}
 
 	minutesSinceWorkStart := (local.Hour()-WorkingStartHour)*60 + local.Minute()
 	if local.Second() != 0 || local.Nanosecond() != 0 || minutesSinceWorkStart%SlotStepMinutes != 0 {
-		return "Время старта должно быть кратно 30 минутам от 09:00."
+		return &ValidationError{Message: "Время старта должно быть кратно 30 минутам от 09:00."}
 	}
-	return ""
+	return nil
 }

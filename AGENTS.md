@@ -19,21 +19,25 @@
 - Never edit `api/openapi.yaml`, `frontend/api-sdk/`, or `internal/api/gen.go` by hand. Change `api/typespec/main.tsp`,
   run `mise run contract:generate`, and commit all generated artifacts. `mise run contract:check` (part of
   `mise run check`) verifies generated artifacts are current; `mise run contract:install` installs TypeSpec deps.
+- `frontend/api-sdk/**` is excluded from oxlint/oxfmt (`frontend/.oxlintrc.json`, `frontend/.prettierignore`) and
+  typos (`typos.toml`) because it is machine-generated TypeScript and is checked by `mise run contract:check`.
+  These exclusions are intentionally limited to generated output; do not extend them to hand-written code.
 - `.github/workflows/hexlet-check.yml` is service-owned: do not edit, delete, or rename it (and do not rename the repository).
 
 ## Architecture
 
 - Backend: Go `net/http` service in `cmd/server` and `internal/api`. `cmd/server/main.go` wires `api.NewServer()` into
   `api.HandlerFromMux`; `internal/api/server.go` implements the generated `api.ServerInterface` and keeps meeting
-  types/bookings in memory behind a mutex (restart resets data). `GET /meeting-types` and minimal
-  `POST /meeting-types` are implemented; operations not implemented yet (`GET /meeting-types/{id}/slots`,
-  `POST /bookings`, `GET /owner/bookings`) return the uniform `{"error":{"code":"internal_error",...}}` envelope with
-  HTTP 500.
+  types/bookings in memory behind a mutex (restart resets data). All contract operations are implemented:
+  `GET/POST /meeting-types`, `GET /meeting-types/{meetingTypeId}/slots`, `POST /bookings`, `GET /owner/bookings`.
+  Domain rules (window, working hours, 30-minute start grid, overlap, validation) live in `internal/domain`; tests
+  inject a fixed clock via `api.WithClock`. Errors use the uniform Q13 JSON envelope on every endpoint except `/health`.
 - Frontend: `frontend/` uses Vite + React 19 + TypeScript (`strict`) + React Router + Tailwind CSS 4 + shadcn-style UI.
   The `@` alias points to `frontend/src`.
 - `frontend/src/lib/api.ts` wraps the generated `@calendar/api-sdk` client and calls `/api/...`; the Vite dev server
-  proxies `/api` to `http://localhost:8080` and strips the prefix (`frontend/vite.config.ts`). `/book` renders meeting
-  types from `GET /meeting-types` via the generated SDK.
+  proxies `/api` to `http://localhost:8080` and strips the prefix (`frontend/vite.config.ts`). `/book` loads meeting
+  types and slots via the generated SDK and submits bookings; `/owner` creates meeting types and lists upcoming
+  bookings from `GET /owner/bookings`.
 - UI routes: `/` (static home), `/book`, `/owner`; `/home` redirects to `/`; unknown paths render the 404 page
   in the shared layout.
 
@@ -43,6 +47,8 @@
 - Frontend: `mise run frontend-install` (runs `npm --prefix frontend ci` and builds the generated SDK), then
   `npm --prefix frontend run dev`.
 - Contract: `mise run contract:install`, then `mise run contract:generate`; verify drift with `mise run contract:check`.
+- Browser E2E: `mise run e2e:install` once, then `mise run e2e` (Playwright starts backend `:8080` and Vite `:5173`);
+  it is included in `mise run check`.
 
 ## Domain constraints
 

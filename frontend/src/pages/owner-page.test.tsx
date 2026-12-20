@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
+import { jsonResponse } from "@/test/http";
 
 function renderOwnerPage() {
   return render(
@@ -10,13 +11,6 @@ function renderOwnerPage() {
       <App />
     </MemoryRouter>,
   );
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
 }
 
 afterEach(() => {
@@ -313,5 +307,49 @@ describe("Страница владельца", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Идентификатор")).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByText("Пока нет типов встреч.")).toBeInTheDocument();
+  });
+
+  it("отправляет id без обрезки, чтобы пробелы проверял сервер", async () => {
+    let sentId: unknown;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/owner/bookings")) {
+        return Promise.resolve(jsonResponse([]));
+      }
+      if (url.endsWith("/api/meeting-types") && init?.method === "POST") {
+        const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
+        sentId = payload.id;
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "validation_error",
+                message: "Проверьте заполнение полей.",
+                fieldErrors: { id: "Идентификатор не должен содержать пробелы." },
+              },
+            },
+            400,
+          ),
+        );
+      }
+      if (url.endsWith("/api/meeting-types")) {
+        return Promise.resolve(jsonResponse([]));
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderOwnerPage();
+    expect(await screen.findByText("Пока нет типов встреч.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Идентификатор"), { target: { value: " bad id " } });
+    fireEvent.change(screen.getByLabelText("Название"), { target: { value: "Имя" } });
+    fireEvent.change(screen.getByLabelText("Описание"), { target: { value: "Описание" } });
+    fireEvent.click(screen.getByRole("button", { name: "Создать тип встречи" }));
+
+    expect(
+      await screen.findByText("Идентификатор не должен содержать пробелы."),
+    ).toBeInTheDocument();
+    expect(sentId).toBe(" bad id ");
   });
 });

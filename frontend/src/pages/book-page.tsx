@@ -5,6 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError } from "@/lib/api";
+import {
+  formatCalendarDay,
+  formatDayLabel,
+  formatMoscowDate,
+  formatMoscowTime,
+} from "@/lib/format";
+import {
+  pillClass,
+  softAlertErrorClass as alertErrorClass,
+  softCardClass,
+  softStepCardClass as cardClass,
+} from "@/lib/styles";
 import type { Booking, MeetingType, Slot, SlotAvailability } from "@/types";
 
 type BookingConfirmation = {
@@ -12,44 +24,8 @@ type BookingConfirmation = {
   meetingTypeName: string;
 };
 
-const cardClass =
-  "relative rounded-3xl border border-white/95 bg-white/95 p-5 pl-14 shadow-[0_14px_40px_rgba(30,64,175,0.08)] backdrop-blur-sm sm:p-6 sm:pl-16";
 const stepNumberClass =
   "absolute left-5 top-5 grid size-6 place-items-center rounded-full bg-[#fff7ed] text-[11px] font-extrabold text-[#ea580c] sm:left-6 sm:top-6";
-const alertErrorClass =
-  "rounded-[14px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]";
-const pillClass =
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold";
-
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Moscow",
-  }).format(new Date(value));
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Europe/Moscow",
-  }).format(new Date(value));
-}
-
-function formatDayLabel(date: string) {
-  const [year, month, day] = date.split("-").map(Number);
-  if (!year || !month || !day) return date;
-  const utcDate = new Date(Date.UTC(year, month - 1, day, 12));
-  return new Intl.DateTimeFormat("ru-RU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(utcDate);
-}
 
 export function BookPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
@@ -270,11 +246,7 @@ export function BookPage() {
         </section>
 
         {confirmation ? (
-          <section
-            role="status"
-            aria-labelledby="confirmation-heading"
-            className="rounded-3xl border border-white/95 bg-white/95 p-5 shadow-[0_14px_40px_rgba(30,64,175,0.08)] backdrop-blur-sm sm:p-6"
-          >
+          <section role="status" aria-labelledby="confirmation-heading" className={softCardClass}>
             <h2
               id="confirmation-heading"
               className="text-[17px] font-extrabold tracking-[-0.02em] text-[#172033]"
@@ -288,9 +260,9 @@ export function BookPage() {
               <p>
                 Время:{" "}
                 <span className="font-semibold">
-                  {formatDate(confirmation.booking.startAt)},{" "}
-                  {formatTime(confirmation.booking.startAt)}–
-                  {formatTime(confirmation.booking.endAt)}
+                  {formatMoscowDate(confirmation.booking.startAt)},{" "}
+                  {formatMoscowTime(confirmation.booking.startAt)}–
+                  {formatMoscowTime(confirmation.booking.endAt)}
                 </span>{" "}
                 (Москва)
               </p>
@@ -351,6 +323,7 @@ export function BookPage() {
                     <div className="grid grid-cols-7 gap-1.5 self-start">
                       {availability.days.map((day) => {
                         const isSelected = day.date === selectedDay?.date;
+                        const calendarDay = formatCalendarDay(day.date);
                         return (
                           <button
                             key={day.date}
@@ -363,19 +336,15 @@ export function BookPage() {
                             }}
                             className={
                               isSelected
-                                ? "rounded-[14px] border border-[#f97316] bg-gradient-to-br from-[#fb923c] to-[#f97316] px-1 py-2 text-center text-[10px] font-semibold text-white shadow-[0_6px_14px_rgba(249,115,22,0.25)]"
-                                : "rounded-[14px] border border-[#e7ecf5] bg-[#fbfcff] px-1 py-2 text-center text-[10px] font-semibold text-[#172033] transition-colors hover:border-orange-300"
+                                ? "rounded-[14px] border border-[#f97316] bg-gradient-to-br from-[#fb923c] to-[#f97316] px-1 py-2 text-center text-[11px] font-semibold text-white shadow-[0_6px_14px_rgba(249,115,22,0.25)]"
+                                : "rounded-[14px] border border-[#e7ecf5] bg-[#fbfcff] px-1 py-2 text-center text-[11px] font-semibold text-[#172033] transition-colors hover:border-orange-300"
                             }
                           >
-                            <span className="block">{formatDayLabel(day.date)}</span>
-                            <span
-                              className={
-                                isSelected
-                                  ? "block text-[9px] font-medium text-[#fff7ed]"
-                                  : "block text-[9px] font-medium text-[#94a3b8]"
-                              }
-                            >
-                              {day.slots.length > 0 ? `${day.slots.length} слотов` : "нет слотов"}
+                            <span className="block text-[11px] font-semibold">
+                              {calendarDay.weekday}
+                            </span>
+                            <span className="block text-[11px] font-extrabold">
+                              {calendarDay.day}
                             </span>
                           </button>
                         );
@@ -402,7 +371,7 @@ export function BookPage() {
                                     <button
                                       type="button"
                                       disabled={booked || submitting}
-                                      aria-label={`${formatTime(slot.startAt)}–${formatTime(slot.endAt)}${booked ? ", занято" : ""}`}
+                                      aria-label={`${formatMoscowTime(slot.startAt)}–${formatMoscowTime(slot.endAt)}${booked ? ", занято" : ""}`}
                                       aria-pressed={isSelected}
                                       onClick={() => handleSelectSlot(slot)}
                                       className={
@@ -413,7 +382,8 @@ export function BookPage() {
                                             : "w-full rounded-full border border-[#e7ecf5] bg-[#fbfcff] px-2 py-2 text-center text-[11px] font-bold text-[#172033] transition-colors hover:border-orange-300"
                                       }
                                     >
-                                      {formatTime(slot.startAt)}–{formatTime(slot.endAt)}
+                                      {formatMoscowTime(slot.startAt)}–
+                                      {formatMoscowTime(slot.endAt)}
                                     </button>
                                   </li>
                                 );
@@ -441,7 +411,8 @@ export function BookPage() {
                 </h3>
                 <p className="mt-0.5 text-[11px] text-[#64748b]">
                   {selectedDay ? `${formatDayLabel(selectedDay.date)}, ` : ""}
-                  {formatTime(selectedSlot.startAt)}–{formatTime(selectedSlot.endAt)} (Москва)
+                  {formatMoscowTime(selectedSlot.startAt)}–{formatMoscowTime(selectedSlot.endAt)}{" "}
+                  (Москва)
                 </p>
                 <form className="mt-3.5 space-y-3" onSubmit={handleCreateBooking}>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -460,7 +431,7 @@ export function BookPage() {
                         required
                       />
                       {guestFieldErrors.guestName ? (
-                        <p id="guest-name-error" className="text-[11px] text-[#b91c1c]">
+                        <p id="guest-name-error" className="text-[11px] text-[#991b1b]">
                           {guestFieldErrors.guestName}
                         </p>
                       ) : null}
@@ -481,7 +452,7 @@ export function BookPage() {
                         required
                       />
                       {guestFieldErrors.guestEmail ? (
-                        <p id="guest-email-error" className="text-[11px] text-[#b91c1c]">
+                        <p id="guest-email-error" className="text-[11px] text-[#991b1b]">
                           {guestFieldErrors.guestEmail}
                         </p>
                       ) : null}
@@ -489,7 +460,8 @@ export function BookPage() {
                   </div>
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-[11px] text-[#64748b]">
-                      {formatTime(selectedSlot.startAt)}–{formatTime(selectedSlot.endAt)} ·{" "}
+                      {formatMoscowTime(selectedSlot.startAt)}–
+                      {formatMoscowTime(selectedSlot.endAt)} ·{" "}
                       {selectedMeetingType?.name ?? selectedTypeId}
                       {selectedDay ? ` · ${formatDayLabel(selectedDay.date)}` : ""}
                     </span>

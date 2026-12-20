@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarPlus2, RefreshCw } from "lucide-react";
 
 import { PageContainer } from "@/components/layout/page-container";
@@ -7,6 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
+import { formatMoscowDateTime } from "@/lib/format";
+import {
+  pillClass,
+  softAlertErrorClass as alertErrorClass,
+  softCardClass as cardClass,
+} from "@/lib/styles";
 import type { MeetingType, OwnerBooking } from "@/types";
 
 const emptyForm = {
@@ -16,23 +22,7 @@ const emptyForm = {
   durationMinutes: "30",
 };
 
-const cardClass =
-  "rounded-3xl border border-white/95 bg-white/95 p-5 shadow-[0_14px_40px_rgba(30,64,175,0.08)] backdrop-blur-sm sm:p-6";
-const alertErrorClass =
-  "rounded-[14px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]";
-const pillClass =
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold";
-const fieldErrorClass = "text-[11px] text-[#b91c1c]";
-
-function formatDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("ru-RU", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/Moscow",
-  }).format(date);
-}
+const fieldErrorClass = "text-[11px] text-[#991b1b]";
 
 export function OwnerPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
@@ -45,94 +35,61 @@ export function OwnerPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const mountedRef = useRef(true);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   function updateField(field: keyof typeof emptyForm, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
-    const serverField = field === "durationMinutes" ? "durationMinutes" : field;
     setFieldErrors((prev) => {
-      if (!(serverField in prev)) return prev;
+      if (!(field in prev)) return prev;
       const next = { ...prev };
-      delete next[serverField];
+      delete next[field];
       return next;
     });
   }
 
-  async function fetchMeetingTypes() {
-    try {
-      const types = await api.listMeetingTypes();
-      if (!mountedRef.current) return;
-      setMeetingTypes(types);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setTypesError(err instanceof Error ? err.message : "Не удалось загрузить типы встреч");
-    } finally {
-      if (mountedRef.current) setLoadingTypes(false);
-    }
-  }
-
-  async function fetchBookings() {
-    try {
-      const upcoming = await api.listOwnerBookings();
-      if (!mountedRef.current) return;
-      setBookings(upcoming);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setBookingsError(err instanceof Error ? err.message : "Не удалось загрузить записи");
-    } finally {
-      if (mountedRef.current) setLoadingBookings(false);
-    }
-  }
-
-  function reloadMeetingTypes() {
+  function reload() {
     setLoadingTypes(true);
     setTypesError(null);
-    void fetchMeetingTypes();
-  }
-
-  function reloadBookings() {
     setLoadingBookings(true);
     setBookingsError(null);
-    void fetchBookings();
+    setReloadNonce((nonce) => nonce + 1);
   }
 
   useEffect(() => {
-    mountedRef.current = true;
     let cancelled = false;
 
     async function loadTypes() {
       try {
         const types = await api.listMeetingTypes();
-        if (cancelled || !mountedRef.current) return;
+        if (cancelled) return;
         setMeetingTypes(types);
       } catch (err) {
-        if (cancelled || !mountedRef.current) return;
+        if (cancelled) return;
         setTypesError(err instanceof Error ? err.message : "Не удалось загрузить типы встреч");
       } finally {
-        if (!cancelled && mountedRef.current) setLoadingTypes(false);
+        if (!cancelled) setLoadingTypes(false);
       }
     }
 
-    async function loadBookingsOnce() {
+    async function loadBookings() {
       try {
         const upcoming = await api.listOwnerBookings();
-        if (cancelled || !mountedRef.current) return;
+        if (cancelled) return;
         setBookings(upcoming);
       } catch (err) {
-        if (cancelled || !mountedRef.current) return;
+        if (cancelled) return;
         setBookingsError(err instanceof Error ? err.message : "Не удалось загрузить записи");
       } finally {
-        if (!cancelled && mountedRef.current) setLoadingBookings(false);
+        if (!cancelled) setLoadingBookings(false);
       }
     }
 
     void loadTypes();
-    void loadBookingsOnce();
+    void loadBookings();
     return () => {
       cancelled = true;
-      mountedRef.current = false;
     };
-  }, []);
+  }, [reloadNonce]);
 
   async function handleCreateMeetingType(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -141,17 +98,13 @@ export function OwnerPage() {
     setFieldErrors({});
     try {
       await api.createMeetingType({
-        id: form.id.trim(),
-        name: form.name.trim(),
-        description: form.description.trim(),
+        id: form.id,
+        name: form.name,
+        description: form.description,
         durationMinutes: Number(form.durationMinutes),
       });
       setForm(emptyForm);
-      setLoadingTypes(true);
-      setTypesError(null);
-      setLoadingBookings(true);
-      setBookingsError(null);
-      await Promise.all([fetchMeetingTypes(), fetchBookings()]);
+      reload();
     } catch (err) {
       if (err instanceof ApiError) {
         setFieldErrors(err.fieldErrors ?? {});
@@ -183,10 +136,7 @@ export function OwnerPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              reloadMeetingTypes();
-              reloadBookings();
-            }}
+            onClick={reload}
             disabled={loadingTypes || loadingBookings}
           >
             <RefreshCw className="size-4" />
@@ -410,15 +360,15 @@ export function OwnerPage() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#64748b]">
                       <span className="rounded-[10px] bg-[#fff7ed] px-2 py-1 font-bold text-[#c2410c]">
-                        {formatDateTime(booking.startAt)}
+                        {formatMoscowDateTime(booking.startAt)}
                       </span>
-                      <span>Начало: {formatDateTime(booking.startAt)} (Москва)</span>
+                      <span>Начало: {formatMoscowDateTime(booking.startAt)} (Москва)</span>
                     </div>
                     <p className="mt-1.5 text-[11px] text-[#64748b]">
-                      Окончание: {formatDateTime(booking.endAt)} (Москва)
+                      Окончание: {formatMoscowDateTime(booking.endAt)} (Москва)
                     </p>
                     <p className="text-[11px] text-[#64748b]">
-                      Создана: {formatDateTime(booking.createdAt)} (Москва)
+                      Создана: {formatMoscowDateTime(booking.createdAt)} (Москва)
                     </p>
                     <p className="mt-1.5 text-xs text-[#475569]">
                       Гость: {booking.guestName} ({booking.guestEmail})

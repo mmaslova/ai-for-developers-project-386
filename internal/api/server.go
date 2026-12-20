@@ -85,15 +85,6 @@ func meetingTypeFromDomain(mt domain.MeetingType) MeetingType {
 	}
 }
 
-func (s *Server) meetingTypeExists(id string) bool {
-	for _, mt := range s.meetingTypes {
-		if mt.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
 func (s *Server) findMeetingType(id string) (domain.MeetingType, bool) {
 	for _, mt := range s.meetingTypes {
 		if mt.ID == id {
@@ -139,7 +130,7 @@ func (s *Server) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.meetingTypeExists(mt.ID) {
+	if _, exists := s.findMeetingType(mt.ID); exists {
 		writeError(w, http.StatusConflict, MeetingTypeExists, "Тип встречи с таким идентификатором уже существует.", map[string]string{
 			"id": "Тип встречи с таким идентификатором уже существует.",
 		})
@@ -164,9 +155,8 @@ func (s *Server) GetMeetingTypeSlots(w http.ResponseWriter, _ *http.Request, mee
 	s.mu.Unlock()
 
 	days := domain.Availability(now, mt, bookings)
-	dates := domain.BookingWindowDates(now)
-	windowStart := dates[0]
-	windowEnd := dates[len(dates)-1]
+	windowStart := days[0].Date
+	windowEnd := days[len(days)-1].Date
 
 	respDays := make([]DaySlots, len(days))
 	for i, day := range days {
@@ -266,9 +256,9 @@ func (s *Server) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := s.now()
-	if message := domain.ValidateBookingStart(now, startAt, mt.DurationMinutes); message != "" {
+	if err := domain.ValidateBookingStart(now, startAt, mt.DurationMinutes); err != nil {
 		writeError(w, http.StatusBadRequest, ValidationError, "Проверьте заполнение полей.", map[string]string{
-			"startAt": message,
+			"startAt": err.Error(),
 		})
 		return
 	}

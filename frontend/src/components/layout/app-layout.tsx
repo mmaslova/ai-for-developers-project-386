@@ -9,7 +9,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-screen flex-col text-[#172033]">
       <header className="px-4 pt-4 sm:px-6">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border border-white/90 bg-white/65 py-1.5 pl-2.5 pr-1.5 backdrop-blur">
           <Link
             to="/"
             className="flex items-center gap-2 text-[15px] font-extrabold tracking-[-0.01em] text-[#172033]"
@@ -19,7 +19,7 @@ export function AppLayout() {
             </span>
             <span>Calendar</span>
           </Link>
-          <nav className="flex items-center gap-1 rounded-full border border-white/90 bg-white/65 p-1 backdrop-blur">
+          <nav className="flex items-center gap-1">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}

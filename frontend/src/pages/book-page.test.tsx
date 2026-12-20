@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
+import { jsonResponse } from "@/test/http";
 
 function renderBookPage() {
   return render(
@@ -10,13 +11,6 @@ function renderBookPage() {
       <App />
     </MemoryRouter>,
   );
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
 }
 
 const meetingTypes = [

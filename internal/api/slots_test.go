@@ -13,17 +13,26 @@ import (
 
 var msk = time.FixedZone("MSK", 3*60*60)
 
+func newHandlerWithClockFunc(clock func() time.Time) http.Handler {
+	return api.HandlerFromMux(api.NewServer(api.WithClock(clock)), http.NewServeMux())
+}
+
 func newHandlerWithClock(now time.Time) http.Handler {
-	return api.HandlerFromMux(api.NewServer(api.WithClock(func() time.Time { return now })), http.NewServeMux())
+	return newHandlerWithClockFunc(func() time.Time { return now })
+}
+
+func createMeetingTypeForTest(t *testing.T, handler http.Handler, id, name, description string, duration int) {
+	t.Helper()
+	rec := doRequest(t, handler, http.MethodPost, "/meeting-types",
+		createMeetingTypeBody(id, name, description, duration))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create meeting type %q: status = %d, want %d (body=%s)", id, rec.Code, http.StatusCreated, rec.Body.String())
+	}
 }
 
 func createTypeForSlots(t *testing.T, handler http.Handler, id string, duration int) {
 	t.Helper()
-	rec := doRequest(t, handler, http.MethodPost, "/meeting-types",
-		createMeetingTypeBody(id, "Встреча "+id, "Описание встречи", duration))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create meeting type %q: status = %d, want %d (body=%s)", id, rec.Code, http.StatusCreated, rec.Body.String())
-	}
+	createMeetingTypeForTest(t, handler, id, "Встреча "+id, "Описание встречи", duration)
 }
 
 func getSlots(t *testing.T, handler http.Handler, id string) (api.SlotAvailability, *api.ErrorResponse) {
